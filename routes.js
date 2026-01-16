@@ -20,8 +20,14 @@ if (process.env.PAYPAL_CLIENT_ID && process.env.PAYPAL_CLIENT_SECRET) {
 const YAPPY_ENABLED = true; // In prod, check process.env.YAPPY_SECRET_KEY
 console.log(`[Yappy] Payment Gateway initialized for Panama region.`);
 
-// Initialize Gemini on the Server Side (Secure)
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+// Helper to initialize AI dynamically based on request or env
+const getAI = (req) => {
+    const apiKey = req.headers['x-gemini-api-key'] || process.env.API_KEY;
+    if (!apiKey) {
+        throw new Error('NO_API_KEY');
+    }
+    return new GoogleGenAI({ apiKey });
+};
 
 // --- API ENDPOINTS ---
 
@@ -240,6 +246,7 @@ router.post('/ai/generate-strategy', async (req, res) => {
   `;
 
   try {
+    const ai = getAI(req);
     const response = await ai.models.generateContent({
       model: 'gemini-3-flash-preview',
       contents: prompt,
@@ -251,7 +258,11 @@ router.post('/ai/generate-strategy', async (req, res) => {
     res.json(JSON.parse(cleanText));
   } catch (error) {
     console.error("AI Error:", error);
-    res.status(500).json({ error: "Failed to generate strategy" });
+    if (error.message === 'NO_API_KEY') {
+        res.status(401).json({ error: "Gemini API Key missing. Please configure it in Settings." });
+    } else {
+        res.status(500).json({ error: "Failed to generate strategy" });
+    }
   }
 });
 
@@ -264,13 +275,18 @@ router.post('/ai/analyze-backtest', async (req, res) => {
    `;
 
    try {
+     const ai = getAI(req);
      const response = await ai.models.generateContent({
         model: 'gemini-3-flash-preview',
         contents: prompt,
      });
      res.json({ analysis: response.text });
-   } catch (e) {
-     res.status(500).json({ error: "Analysis failed" });
+   } catch (error) {
+     if (error.message === 'NO_API_KEY') {
+        res.status(401).json({ error: "Gemini API Key missing." });
+     } else {
+        res.status(500).json({ error: "Analysis failed" });
+     }
    }
 });
 
@@ -302,6 +318,7 @@ router.post('/ai/market-strategy', async (req, res) => {
   `;
 
   try {
+    const ai = getAI(req);
     const response = await ai.models.generateContent({
       model: 'gemini-3-flash-preview',
       contents: prompt,
@@ -319,7 +336,11 @@ router.post('/ai/market-strategy', async (req, res) => {
     res.json({ blocks: hydratedBlocks, reasoning: result.reasoning });
   } catch (error) {
     console.error(error);
-    res.status(500).json({ error: "Strategy generation failed" });
+    if (error.message === 'NO_API_KEY') {
+        res.status(401).json({ error: "Gemini API Key missing. Please configure it in Settings." });
+    } else {
+        res.status(500).json({ error: "Strategy generation failed" });
+    }
   }
 });
 
@@ -338,6 +359,7 @@ router.post('/ai/market-news', async (req, res) => {
   const finalPrompt = customInstruction ? `${customInstruction} \n Return strict JSON.` : defaultPrompt;
 
   try {
+    const ai = getAI(req);
     const response = await ai.models.generateContent({
       model: 'gemini-3-flash-preview',
       contents: finalPrompt,
@@ -369,7 +391,11 @@ router.post('/ai/market-news', async (req, res) => {
     });
   } catch (error) {
     console.error("News Error:", error);
-    res.status(500).json({ error: "Failed to fetch news" });
+    if (error.message === 'NO_API_KEY') {
+        res.status(401).json({ error: "Gemini API Key missing. Please configure it in Settings." });
+    } else {
+        res.status(500).json({ error: "Failed to fetch news" });
+    }
   }
 });
 

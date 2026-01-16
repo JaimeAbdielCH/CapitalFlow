@@ -12,16 +12,26 @@ const trackEvent = (eventName: string, params?: any) => {
     }
 };
 
+const getAuthHeaders = () => {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const savedKey = localStorage.getItem('capital_flow_gemini_key');
+  if (savedKey) {
+      headers['x-gemini-api-key'] = savedKey;
+  }
+  return headers;
+};
+
 export const generateFreqtradeCode = async (blocks: StrategyBlock[], strategyName: string): Promise<{ code: string; explanation: string }> => {
   try {
     trackEvent('generate_strategy_start', { strategy_name: strategyName, block_count: blocks.length });
     
     const response = await fetch('/api/ai/generate-strategy', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders(),
       body: JSON.stringify({ blocks, strategyName })
     });
 
+    if (response.status === 401) throw new Error("API Key Missing. Please check Settings.");
     if (!response.ok) throw new Error("AI Generation failed");
     
     const result = await response.json();
@@ -33,8 +43,8 @@ export const generateFreqtradeCode = async (blocks: StrategyBlock[], strategyNam
     trackEvent('generate_strategy_error', { error: String(error) });
     
     return {
-      code: "# Error generating code. Please try again later.",
-      explanation: "Failed to connect to the AI service."
+      code: `# Error: ${String(error)}\n# Please check if your Gemini API Key is configured in Settings.`,
+      explanation: `Failed to connect to the AI service: ${String(error)}`
     };
   }
 };
@@ -45,10 +55,11 @@ export const analyzeBacktest = async (metrics: any): Promise<string> => {
 
      const response = await fetch('/api/ai/analyze-backtest', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify({ metrics })
      });
      
+     if (response.status === 401) return "Please configure Gemini API Key in Settings.";
      if (!response.ok) return "Analysis unavailable.";
      const data = await response.json();
      return data.analysis;
@@ -63,10 +74,11 @@ export const generateMarketStrategy = async (userContext: string): Promise<{ blo
 
     const response = await fetch('/api/ai/market-strategy', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders(),
       body: JSON.stringify({ context: userContext })
     });
 
+    if (response.status === 401) throw new Error("API Key Missing. Please check Settings.");
     if (!response.ok) throw new Error("Strategy Architect failed");
     return await response.json();
   } catch (error) {
@@ -97,10 +109,11 @@ export const getMarketNews = async (customInstruction?: string): Promise<{ news:
 
     const response = await fetch('/api/ai/market-news', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders(),
       body: JSON.stringify({ customInstruction })
     });
 
+    if (response.status === 401) throw new Error("API Key Missing");
     if (!response.ok) throw new Error("News fetch failed");
     const result = await response.json();
 
@@ -115,9 +128,10 @@ export const getMarketNews = async (customInstruction?: string): Promise<{ news:
     return result;
   } catch (error) {
     console.error("Failed to fetch news", error);
+    const errorMessage = String(error).includes("API Key") ? "Gemini API Key missing. Configure in Settings." : "Failed to load live data.";
     return {
         news: [
-            { title: "Market Data Unavailable", source: "System", summary: "Failed to load live data. Please try again later.", sentiment: "Neutral", url: "" }
+            { title: "Market Data Unavailable", source: "System", summary: errorMessage, sentiment: "Neutral", url: "" }
         ],
         marketSummary: "Unable to retrieve real-time market sentiment.",
         trending: [],

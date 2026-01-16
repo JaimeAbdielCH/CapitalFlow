@@ -1,6 +1,6 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { StrategyBlock, BlockType } from '../types';
-import { Plus, Trash2, ArrowRight, Settings, PlayCircle, Zap, Code, Layers, LayoutTemplate, X, CheckCircle, Search, Filter } from 'lucide-react';
+import { Plus, Trash2, ArrowRight, Settings, PlayCircle, Zap, Code, Layers, LayoutTemplate, X, CheckCircle, Search, Filter, Edit, Save } from 'lucide-react';
 import { generateFreqtradeCode } from '../services/geminiService';
 
 interface BuilderCanvasProps {
@@ -99,6 +99,10 @@ const BuilderCanvas: React.FC<BuilderCanvasProps> = ({ blocks, setBlocks, onGene
   const [strategyName, setStrategyName] = useState("MyAlphaStrategy_v1");
   const [showTemplateModal, setShowTemplateModal] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  
+  // Edit Params State
+  const [editingBlock, setEditingBlock] = useState<StrategyBlock | null>(null);
+  const [tempParams, setTempParams] = useState<Record<string, any>>({});
 
   const addBlock = (template: Omit<StrategyBlock, 'id'>) => {
     const newBlock: StrategyBlock = {
@@ -132,6 +136,35 @@ const BuilderCanvas: React.FC<BuilderCanvasProps> = ({ blocks, setBlocks, onGene
       console.error(e);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const openEditModal = (block: StrategyBlock) => {
+    setEditingBlock(block);
+    setTempParams({ ...block.params });
+  };
+
+  const handleParamChange = (key: string, value: string) => {
+    setTempParams(prev => {
+      // Attempt to maintain types (number vs string)
+      const numValue = parseFloat(value);
+      const isNum = !isNaN(numValue) && value.trim() !== '';
+      // If the original was a number, try to keep it a number
+      const originalType = typeof prev[key];
+      
+      let finalValue: any = value;
+      if (originalType === 'number' && isNum) {
+          finalValue = numValue;
+      }
+      
+      return { ...prev, [key]: finalValue };
+    });
+  };
+
+  const saveParams = () => {
+    if (editingBlock) {
+      setBlocks(blocks.map(b => b.id === editingBlock.id ? { ...b, params: tempParams } : b));
+      setEditingBlock(null);
     }
   };
 
@@ -169,6 +202,63 @@ const BuilderCanvas: React.FC<BuilderCanvasProps> = ({ blocks, setBlocks, onGene
 
   return (
     <div className="flex flex-1 h-full overflow-hidden bg-slate-950 relative">
+      {/* Params Editor Modal */}
+      {editingBlock && (
+        <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <div className="bg-slate-900 border border-slate-700 rounded-xl shadow-2xl max-w-md w-full animate-in fade-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-between p-6 border-b border-slate-800">
+              <h2 className="text-lg font-bold text-white flex items-center gap-2">
+                <Settings size={20} className="text-blue-500" /> 
+                Configure {editingBlock.name}
+              </h2>
+              <button 
+                onClick={() => setEditingBlock(null)}
+                className="text-slate-500 hover:text-white transition-colors"
+              >
+                <X size={24} />
+              </button>
+            </div>
+            
+            <div className="p-6 space-y-4">
+              {Object.keys(tempParams).length > 0 ? (
+                Object.keys(tempParams).map((key) => (
+                  <div key={key}>
+                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
+                      {key.replace(/([A-Z])/g, ' $1').trim()}
+                    </label>
+                    <input 
+                      type="text" 
+                      value={tempParams[key]} 
+                      onChange={(e) => handleParamChange(key, e.target.value)}
+                      className="w-full bg-slate-950 border border-slate-700 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-blue-500 font-mono text-sm transition-colors"
+                    />
+                  </div>
+                ))
+              ) : (
+                <div className="text-center py-6 text-slate-500 italic">
+                  No configurable parameters for this block.
+                </div>
+              )}
+            </div>
+
+            <div className="p-6 border-t border-slate-800 flex justify-end gap-3 bg-slate-900/50 rounded-b-xl">
+              <button 
+                onClick={() => setEditingBlock(null)}
+                className="px-4 py-2 text-slate-400 hover:text-white text-sm font-medium transition-colors"
+              >
+                Cancel
+              </button>
+              <button 
+                onClick={saveParams}
+                className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2 shadow-lg shadow-blue-900/20 transition-all"
+              >
+                <Save size={16} /> Save Changes
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Template Modal */}
       {showTemplateModal && (
         <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
@@ -349,15 +439,31 @@ const BuilderCanvas: React.FC<BuilderCanvasProps> = ({ blocks, setBlocks, onGene
                         <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">{block.type}</span>
                         <h4 className="text-lg font-semibold text-white mt-1">{block.name}</h4>
                         <div className="text-xs text-slate-400 mt-2 font-mono">
-                          {JSON.stringify(block.params)}
+                          {Object.keys(block.params).length > 0 ? (
+                             Object.entries(block.params).map(([k, v]) => (
+                               <span key={k} className="mr-2 opacity-80">{k}: {v}</span>
+                             ))
+                          ) : (
+                             <span className="opacity-50">No params</span>
+                          )}
                         </div>
                       </div>
-                      <button 
-                        onClick={() => removeBlock(block.id)}
-                        className="text-slate-500 hover:text-red-400 transition-colors p-1"
-                      >
-                        <Trash2 size={18} />
-                      </button>
+                      <div className="flex items-center gap-1">
+                          <button
+                            onClick={() => openEditModal(block)}
+                            className="text-slate-500 hover:text-white transition-colors p-1.5 hover:bg-slate-700 rounded"
+                            title="Edit Parameters"
+                          >
+                            <Edit size={16} />
+                          </button>
+                          <button 
+                            onClick={() => removeBlock(block.id)}
+                            className="text-slate-500 hover:text-red-400 transition-colors p-1.5 hover:bg-slate-700 rounded"
+                            title="Delete Block"
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                      </div>
                     </div>
                   </div>
                 </div>

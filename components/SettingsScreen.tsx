@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { User, CreditCard, Cloud, Book, Check, Server, ArrowRight, Shield, LogOut, Smartphone, Globe, Lock, Loader2 } from 'lucide-react';
+import { User, CreditCard, Cloud, Book, Check, Server, ArrowRight, Shield, LogOut, Smartphone, Globe, Lock, Loader2, Key, Eye, EyeOff } from 'lucide-react';
 import { UserProfile, PaymentMethod } from '../types';
 import { upgradeUserSubscription } from '../services/authService';
 import { getUserLocation, getStoredPaymentMethods, processPayment } from '../services/paymentService';
@@ -30,6 +30,10 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ user, onUpgrade, onLogo
   const [cardExp, setCardExp] = useState('');
   const [cardCvc, setCardCvc] = useState('');
 
+  // API Key State
+  const [apiKey, setApiKey] = useState('');
+  const [showKey, setShowKey] = useState(false);
+
   // Cloud Bot Form State
   const [botName, setBotName] = useState('');
   const [region, setRegion] = useState('us-east-1');
@@ -47,7 +51,20 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ user, onUpgrade, onLogo
         }
     };
     initPaymentData();
+    
+    // Load saved API key
+    const savedKey = localStorage.getItem('capital_flow_gemini_key');
+    if (savedKey) setApiKey(savedKey);
   }, []);
+
+  const handleSaveProfile = () => {
+      if (apiKey.trim()) {
+          localStorage.setItem('capital_flow_gemini_key', apiKey.trim());
+      } else {
+          localStorage.removeItem('capital_flow_gemini_key');
+      }
+      alert("Settings saved successfully.");
+  };
 
   const handlePayment = async () => {
     setIsProcessing(true);
@@ -256,6 +273,34 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ user, onUpgrade, onLogo
                             {user.provider === 'TWITTER' && <span className="font-bold">X (Twitter)</span>}
                         </div>
                     </div>
+
+                    <div className="pt-6 border-t border-slate-800 mt-6">
+                        <div className="flex items-center gap-2 mb-4">
+                            <Key size={18} className="text-yellow-500" />
+                            <h4 className="text-sm font-bold text-white uppercase">API Configuration</h4>
+                        </div>
+                        <div className="bg-slate-950 border border-slate-800 rounded p-4">
+                            <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Gemini API Key</label>
+                            <div className="relative">
+                                <input 
+                                    type={showKey ? "text" : "password"} 
+                                    value={apiKey} 
+                                    onChange={(e) => setApiKey(e.target.value)}
+                                    placeholder="Enter your Gemini API Key"
+                                    className="w-full bg-slate-900 border border-slate-700 rounded px-4 py-2 text-white focus:border-blue-500 outline-none text-sm pr-10"
+                                />
+                                <button 
+                                    onClick={() => setShowKey(!showKey)}
+                                    className="absolute right-3 top-2.5 text-slate-500 hover:text-white"
+                                >
+                                    {showKey ? <EyeOff size={16} /> : <Eye size={16} />}
+                                </button>
+                            </div>
+                            <p className="text-[10px] text-slate-500 mt-2">
+                                If provided, this key overrides the system environment variable. Saved locally in your browser.
+                            </p>
+                        </div>
+                    </div>
                     
                     <div className="pt-8 border-t border-slate-800 flex justify-between items-center">
                         <button 
@@ -264,7 +309,10 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ user, onUpgrade, onLogo
                         >
                             <LogOut size={16} /> Sign Out
                         </button>
-                        <button className="bg-blue-600 hover:bg-blue-500 text-white px-6 py-2 rounded-lg font-medium transition-colors">
+                        <button 
+                            onClick={handleSaveProfile}
+                            className="bg-blue-600 hover:bg-blue-500 text-white px-6 py-2 rounded-lg font-medium transition-colors"
+                        >
                             Save Changes
                         </button>
                     </div>
