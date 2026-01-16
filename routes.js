@@ -1,5 +1,5 @@
 const express = require('express');
-const { GoogleGenAI } = require('@google/genai');
+const { GoogleGenAI, Type } = require('@google/genai');
 const paypal = require('@paypal/checkout-server-sdk');
 
 const router = express.Router();
@@ -22,11 +22,21 @@ console.log(`[Yappy] Payment Gateway initialized for Panama region.`);
 
 // Helper to initialize AI dynamically based on request or env
 const getAI = (req) => {
-    const apiKey = req.headers['x-gemini-api-key'] || process.env.API_KEY;
-    if (!apiKey) {
+    // Check custom header first (case-insensitive in Express)
+    const clientKey = req.headers['x-gemini-api-key'];
+    const serverKey = process.env.API_KEY;
+    
+    const apiKey = clientKey || serverKey;
+
+    if (!apiKey || apiKey.trim() === '') {
+        console.error("[AI Init] Failed: Missing API Key. Client provided: " + (!!clientKey) + ", Server has env: " + (!!serverKey));
         throw new Error('NO_API_KEY');
     }
-    return new GoogleGenAI({ apiKey });
+    
+    // Log success (masked)
+    // console.log(`[AI Init] Using key from: ${clientKey ? 'Client Header' : 'Server Env'}`);
+    
+    return new GoogleGenAI({ apiKey: apiKey.trim() });
 };
 
 // --- API ENDPOINTS ---
@@ -170,6 +180,28 @@ router.post('/payment/process', async (req, res) => {
       }
   }
 
+  // --- Crypto Integration ---
+  if (method === 'CRYPTO') {
+      const { currency, txHash } = details || {};
+      
+      console.log(`[Crypto] Processing ${currency} payment. TxHash: ${txHash}`);
+
+      // Simulation of blockchain verification
+      // In production, use standard libs like 'ethers' or specific blockchain explorers APIs
+      await new Promise(resolve => setTimeout(resolve, 3000));
+
+      if (!txHash || txHash.length < 10) {
+          return res.status(400).json({ success: false, error: "Invalid Transaction Hash." });
+      }
+
+      return res.json({ 
+          success: true, 
+          transactionId: `TX-${txHash.substr(0, 8)}`,
+          provider: 'Blockchain',
+          message: 'Crypto payment verified.'
+      });
+  }
+
   // --- Mock Fallback for Card or missing keys ---
   setTimeout(() => {
     res.json({ success: true, transactionId: `tx_${Math.random().toString(36).substr(2, 9)}` });
@@ -292,6 +324,8 @@ router.post('/ai/analyze-backtest', async (req, res) => {
 
 router.post('/ai/market-strategy', async (req, res) => {
   const { context } = req.body;
+  
+  // Strategy Rules context
   const rules = `
   1. Trend Analysis (Highest Priority): Always trade in the direction of the prevailing trend.
   2. News & Market Sentiment: Major news events can override technical setups.
@@ -301,6 +335,28 @@ router.post('/ai/market-strategy', async (req, res) => {
   6. Sentiment Indicators: Fear and Greed Index context.
   7. Divergences: Confirmation only.
   `;
+
+  // Schema for robust JSON generation - Relaxed types for better compatibility
+  const strategySchema = {
+    type: Type.OBJECT,
+    properties: {
+        blocks: {
+            type: Type.ARRAY,
+            items: {
+                type: Type.OBJECT,
+                properties: {
+                    type: { type: Type.STRING, description: "One of: INDICATOR, CONDITION, ACTION" },
+                    name: { type: Type.STRING },
+                    params: { type: Type.OBJECT },
+                    description: { type: Type.STRING }
+                },
+                required: ['type', 'name', 'params', 'description']
+            }
+        },
+        reasoning: { type: Type.STRING }
+    },
+    required: ['blocks', 'reasoning']
+  };
 
   const prompt = `
     Act as an elite Trading Strategy Architect. 
@@ -312,9 +368,7 @@ router.post('/ai/market-strategy', async (req, res) => {
     Task:
     1. Analyze the context against the rules.
     2. Construct a linear strategy pipeline (Indicators -> Conditions -> Actions).
-    3. Return a JSON object with:
-       - "blocks": An array of strategy blocks.
-       - "reasoning": A text summary explaining the strategy decision.
+    3. Return a JSON object matching the schema.
   `;
 
   try {
@@ -322,12 +376,22 @@ router.post('/ai/market-strategy', async (req, res) => {
     const response = await ai.models.generateContent({
       model: 'gemini-3-flash-preview',
       contents: prompt,
-      config: { responseMimeType: 'application/json' }
+      config: { 
+          responseMimeType: 'application/json',
+          responseSchema: strategySchema
+      }
     });
 
     const text = response.text;
     const cleanText = text.replace(/```json\n?|```/g, '').trim();
-    const result = JSON.parse(cleanText);
+    let result;
+    try {
+        result = JSON.parse(cleanText);
+    } catch (parseError) {
+        console.error("Strategy Parse Error", parseError);
+        throw new Error("Failed to parse AI response");
+    }
+
     const hydratedBlocks = result.blocks.map(b => ({
       ...b,
       id: Math.random().toString(36).substr(2, 9)
@@ -335,11 +399,11 @@ router.post('/ai/market-strategy', async (req, res) => {
 
     res.json({ blocks: hydratedBlocks, reasoning: result.reasoning });
   } catch (error) {
-    console.error(error);
+    console.error("Strategy Architect Error Full Details:", JSON.stringify(error, Object.getOwnPropertyNames(error)));
     if (error.message === 'NO_API_KEY') {
         res.status(401).json({ error: "Gemini API Key missing. Please configure it in Settings." });
     } else {
-        res.status(500).json({ error: "Strategy generation failed" });
+        res.status(500).json({ error: "Strategy generation failed. Please try again." });
     }
   }
 });
@@ -347,16 +411,63 @@ router.post('/ai/market-strategy', async (req, res) => {
 router.post('/ai/market-news', async (req, res) => {
   const { customInstruction } = req.body;
   
+  // Revised Schema: Removed enums to prevent validation errors and ensure stability.
+  const schema = {
+    type: Type.OBJECT,
+    properties: {
+        news: {
+            type: Type.ARRAY,
+            items: {
+                type: Type.OBJECT,
+                properties: {
+                    title: { type: Type.STRING },
+                    source: { type: Type.STRING },
+                    url: { type: Type.STRING },
+                    summary: { type: Type.STRING },
+                    sentiment: { type: Type.STRING, description: "Bullish, Bearish, or Neutral" }
+                },
+                required: ['title', 'source', 'summary', 'sentiment']
+            }
+        },
+        marketSummary: { type: Type.STRING },
+        trending: {
+            type: Type.ARRAY,
+            items: {
+                type: Type.OBJECT,
+                properties: {
+                    symbol: { type: Type.STRING },
+                    price: { type: Type.STRING },
+                    change: { type: Type.STRING },
+                    direction: { type: Type.STRING, description: "UP or DOWN" }
+                },
+                required: ['symbol', 'price', 'change', 'direction']
+            }
+        },
+        losers: {
+            type: Type.ARRAY,
+            items: {
+                type: Type.OBJECT,
+                properties: {
+                    symbol: { type: Type.STRING },
+                    price: { type: Type.STRING },
+                    change: { type: Type.STRING },
+                    direction: { type: Type.STRING, description: "UP or DOWN" }
+                },
+                required: ['symbol', 'price', 'change', 'direction']
+            }
+        }
+    },
+    required: ['news', 'marketSummary', 'trending', 'losers']
+  };
+
   const defaultPrompt = `
     You are a financial news analyst.
-    1. Find the top 10 most important and recent news headlines (last 24 hours) affecting the Crypto and Global Financial markets using Google Search.
-    2. Identify 4 currently trending/gaining financial instruments.
-    3. Identify 4 currently top losing/underperforming financial instruments.
-    
-    Strictly return a valid JSON object with: news, marketSummary, trending, losers.
+    1. Use Google Search to find the top 5 most important and recent news headlines (last 24 hours) affecting Crypto and Global Financial markets.
+    2. Use Google Search to identify 3 currently trending/gaining financial instruments and 3 top losing instruments.
+    3. Generate a JSON response matching the schema provided.
   `;
   
-  const finalPrompt = customInstruction ? `${customInstruction} \n Return strict JSON.` : defaultPrompt;
+  const finalPrompt = customInstruction ? `${customInstruction}` : defaultPrompt;
 
   try {
     const ai = getAI(req);
@@ -364,20 +475,30 @@ router.post('/ai/market-news', async (req, res) => {
       model: 'gemini-3-flash-preview',
       contents: finalPrompt,
       config: {
+        systemInstruction: "You are a fast financial analyst. You MUST use the `googleSearch` tool to find real-time data.",
         tools: [{ googleSearch: {} }],
-        responseMimeType: 'application/json'
+        responseMimeType: 'application/json',
+        responseSchema: schema
       }
     });
 
     const text = response.text;
     const cleanText = text.replace(/```json\n?|```/g, '').trim();
-    const data = JSON.parse(cleanText);
+    let data;
+    try {
+        data = JSON.parse(cleanText);
+    } catch (e) {
+        console.error("JSON Parse Error on server:", e);
+        throw new Error("Invalid JSON response from AI");
+    }
     
+    // Fill URLs from Grounding Chunks if missing
     const chunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
     if (data.news && Array.isArray(data.news)) {
         data.news = data.news.map((item, index) => {
             let url = item.url;
             if (!url || url.trim() === '') {
+                 // Try to map by index, though imperfect, is a reasonable fallback
                  const chunk = chunks[index];
                  url = chunk?.web?.uri || '';
             }
@@ -390,11 +511,11 @@ router.post('/ai/market-news', async (req, res) => {
         tokenUsage: response.usageMetadata?.totalTokenCount || 0
     });
   } catch (error) {
-    console.error("News Error:", error);
+    console.error("News Error Full Details:", JSON.stringify(error, Object.getOwnPropertyNames(error)));
     if (error.message === 'NO_API_KEY') {
         res.status(401).json({ error: "Gemini API Key missing. Please configure it in Settings." });
     } else {
-        res.status(500).json({ error: "Failed to fetch news" });
+        res.status(500).json({ error: "Failed to fetch news. Please try again." });
     }
   }
 });

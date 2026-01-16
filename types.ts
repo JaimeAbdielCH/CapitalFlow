@@ -1,3 +1,4 @@
+
 export enum BlockType {
   INDICATOR = 'INDICATOR',
   CONDITION = 'CONDITION',
@@ -40,7 +41,7 @@ export interface TrendingTicker {
   direction: 'UP' | 'DOWN';
 }
 
-export type ViewMode = 'BUILDER' | 'BACKTEST' | 'CODE' | 'MARKET_DATA' | 'AI_STRATEGY' | 'ANALYTICS' | 'SETTINGS';
+export type ViewMode = 'BUILDER' | 'BACKTEST' | 'CODE' | 'MARKET_DATA' | 'AI_STRATEGY' | 'ANALYTICS' | 'SETTINGS' | 'CRYPTO_BUBBLE';
 
 export interface UserProfile {
   id: string;
@@ -53,11 +54,13 @@ export interface UserProfile {
 
 export interface PaymentMethod {
   id: string;
-  type: 'CREDIT_CARD' | 'PAYPAL' | 'YAPPY';
+  type: 'CREDIT_CARD' | 'PAYPAL' | 'YAPPY' | 'CRYPTO';
   last4?: string;
   brand?: string;
   email?: string; // For PayPal
   phone?: string; // For Yappy
+  walletAddress?: string; // For Crypto
+  network?: string; // For Crypto
   isDefault: boolean;
 }
 

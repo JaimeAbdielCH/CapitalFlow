@@ -9,6 +9,7 @@ import AnalyticsDashboard from './components/AnalyticsDashboard';
 import SettingsScreen from './components/SettingsScreen';
 import LoginScreen from './components/LoginScreen';
 import PaywallModal from './components/PaywallModal';
+import CryptoBubbleMap from './components/CryptoBubbleMap';
 import { StrategyBlock, ViewMode, UserProfile } from './types';
 import { Loader2, Menu } from 'lucide-react';
 import { auth } from './firebaseConfig';
@@ -57,7 +58,7 @@ const App: React.FC = () => {
   };
 
   const handleViewChange = (newView: ViewMode) => {
-    const proViews = ['AI_STRATEGY', 'MARKET_DATA', 'ANALYTICS'];
+    const proViews = ['AI_STRATEGY', 'MARKET_DATA', 'ANALYTICS', 'CRYPTO_BUBBLE'];
     
     if (proViews.includes(newView) && !isPro) {
        setShowPaywall(newView.replace('_', ' '));
@@ -75,6 +76,7 @@ const App: React.FC = () => {
              if (showPaywall === 'AI STRATEGY') setView('AI_STRATEGY');
              if (showPaywall === 'MARKET DATA') setView('MARKET_DATA');
              if (showPaywall === 'ANALYTICS') setView('ANALYTICS');
+             if (showPaywall === 'CRYPTO BUBBLE') setView('CRYPTO_BUBBLE');
         }
     }
   };
@@ -122,6 +124,10 @@ const App: React.FC = () => {
       case 'MARKET_DATA':
         return (
           <MarketDashboard />
+        );
+      case 'CRYPTO_BUBBLE':
+        return (
+          <CryptoBubbleMap />
         );
       case 'ANALYTICS':
         return (
@@ -215,7 +221,7 @@ const App: React.FC = () => {
         {renderContent()}
       </main>
 
-      {/* Right panel - Hide on mobile and small tablets, show only on large screens */}
+      {/* Right panel - Hide on mobile and small tablets, show only on large screens, and hide on Bubble Map */}
       {view === 'BUILDER' && (
          <div className="hidden xl:block h-full">
             <MarketPreview />

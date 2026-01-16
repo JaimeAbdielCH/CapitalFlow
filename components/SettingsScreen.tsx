@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { User, CreditCard, Cloud, Book, Check, Server, ArrowRight, Shield, LogOut, Smartphone, Globe, Lock, Loader2, Key, Eye, EyeOff } from 'lucide-react';
+import { User, CreditCard, Cloud, Book, Check, Server, ArrowRight, Shield, LogOut, Smartphone, Globe, Lock, Loader2, Key, Eye, EyeOff, Bitcoin, Copy, CheckCircle } from 'lucide-react';
 import { UserProfile, PaymentMethod } from '../types';
 import { upgradeUserSubscription } from '../services/authService';
 import { getUserLocation, getStoredPaymentMethods, processPayment } from '../services/paymentService';
@@ -11,7 +11,14 @@ interface SettingsScreenProps {
 }
 
 type SettingsTab = 'PROFILE' | 'SUBSCRIPTION' | 'CLOUD' | 'DOCS';
-type PaymentProvider = 'CARD' | 'PAYPAL' | 'YAPPY';
+type PaymentProvider = 'CARD' | 'PAYPAL' | 'YAPPY' | 'CRYPTO';
+
+const CRYPTO_WALLETS: Record<string, string> = {
+    'BTC': 'bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh',
+    'ETH': '0x71C7656EC7ab88b098defB751B7401B5f6d8976F',
+    'USDT': 'T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb', // TRC20
+    'SOL': 'HN7cABqLq46Es1jh92dQQisAq662SmxELLLsHHe4YWrx'
+};
 
 const SettingsScreen: React.FC<SettingsScreenProps> = ({ user, onUpgrade, onLogout }) => {
   const [activeTab, setActiveTab] = useState<SettingsTab>('PROFILE');
@@ -29,6 +36,11 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ user, onUpgrade, onLogo
   const [cardNumber, setCardNumber] = useState('');
   const [cardExp, setCardExp] = useState('');
   const [cardCvc, setCardCvc] = useState('');
+  
+  // Crypto Form State
+  const [cryptoCurrency, setCryptoCurrency] = useState('BTC');
+  const [txHash, setTxHash] = useState('');
+  const [copiedAddress, setCopiedAddress] = useState(false);
 
   // API Key State
   const [apiKey, setApiKey] = useState('');
@@ -73,6 +85,8 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ user, onUpgrade, onLogo
         details = { number: cardNumber, save: saveCard };
     } else if (selectedMethod === 'YAPPY') {
         details = { phone: yappyPhone };
+    } else if (selectedMethod === 'CRYPTO') {
+        details = { currency: cryptoCurrency, txHash };
     }
 
     try {
@@ -81,9 +95,16 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ user, onUpgrade, onLogo
         onUpgrade();
     } catch (e) {
         console.error("Payment failed", e);
+        alert("Payment processing failed. Please check details.");
     } finally {
         setIsProcessing(false);
     }
+  };
+
+  const copyToClipboard = () => {
+      navigator.clipboard.writeText(CRYPTO_WALLETS[cryptoCurrency]);
+      setCopiedAddress(true);
+      setTimeout(() => setCopiedAddress(false), 2000);
   };
 
   const handleCreateBot = (e: React.FormEvent) => {
@@ -97,7 +118,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ user, onUpgrade, onLogo
   };
 
   const renderPaymentMethodSelector = () => (
-      <div className="grid grid-cols-3 gap-3 mb-6">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
           <button 
             onClick={() => setSelectedMethod('CARD')}
             className={`flex flex-col items-center justify-center p-3 rounded-xl border transition-all ${selectedMethod === 'CARD' ? 'bg-blue-600/20 border-blue-500 text-white' : 'bg-slate-900 border-slate-800 text-slate-400 hover:bg-slate-800'}`}
@@ -110,7 +131,6 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ user, onUpgrade, onLogo
             onClick={() => setSelectedMethod('PAYPAL')}
             className={`flex flex-col items-center justify-center p-3 rounded-xl border transition-all ${selectedMethod === 'PAYPAL' ? 'bg-[#003087]/20 border-[#003087] text-white' : 'bg-slate-900 border-slate-800 text-slate-400 hover:bg-slate-800'}`}
           >
-              {/* Simple Text Icon for PayPal */}
               <span className="text-lg font-bold italic mb-1 text-[#003087]">Pay<span className="text-[#009cde]">Pal</span></span>
               <span className="text-xs font-bold hidden sm:block">Express</span>
           </button>
@@ -124,6 +144,14 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ user, onUpgrade, onLogo
                   <span className="text-xs font-bold text-[#FF6B00] hidden sm:block">Yappy</span>
               </button>
           )}
+
+          <button 
+            onClick={() => setSelectedMethod('CRYPTO')}
+            className={`flex flex-col items-center justify-center p-3 rounded-xl border transition-all ${selectedMethod === 'CRYPTO' ? 'bg-orange-500/20 border-orange-500 text-white' : 'bg-slate-900 border-slate-800 text-slate-400 hover:bg-slate-800'}`}
+          >
+              <Bitcoin size={20} className="mb-2 text-orange-500" />
+              <span className="text-xs font-bold hidden sm:block">Crypto</span>
+          </button>
       </div>
   );
 
@@ -239,6 +267,53 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ user, onUpgrade, onLogo
                       </div>
                       <p className="text-[10px] text-slate-500 text-center">
                           A payment request will be sent to your Yappy app. Please approve it within 5 minutes.
+                      </p>
+                  </div>
+              );
+          case 'CRYPTO':
+              return (
+                  <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2">
+                      <div>
+                          <label className="text-xs font-bold text-slate-500 uppercase mb-1">Select Currency</label>
+                          <select 
+                             value={cryptoCurrency}
+                             onChange={(e) => setCryptoCurrency(e.target.value)}
+                             className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-orange-500"
+                          >
+                              <option value="BTC">Bitcoin (BTC)</option>
+                              <option value="ETH">Ethereum (ETH)</option>
+                              <option value="USDT">Tether (USDT - TRC20)</option>
+                              <option value="SOL">Solana (SOL)</option>
+                          </select>
+                      </div>
+
+                      <div className="bg-white p-4 rounded-xl flex flex-col items-center">
+                          <img 
+                              src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${CRYPTO_WALLETS[cryptoCurrency]}`} 
+                              alt="QR Code" 
+                              className="w-32 h-32 mb-3 mix-blend-multiply"
+                          />
+                          <p className="text-slate-900 font-bold text-sm mb-1">Send $15.00 worth of {cryptoCurrency}</p>
+                          <div className="flex items-center gap-2 w-full bg-slate-100 p-2 rounded border border-slate-200">
+                             <span className="text-xs font-mono text-slate-600 truncate flex-1">{CRYPTO_WALLETS[cryptoCurrency]}</span>
+                             <button onClick={copyToClipboard} className="text-slate-500 hover:text-slate-900">
+                                 {copiedAddress ? <CheckCircle size={16} className="text-green-500"/> : <Copy size={16}/>}
+                             </button>
+                          </div>
+                      </div>
+
+                      <div>
+                          <label className="text-xs font-bold text-slate-500 uppercase mb-1">Transaction Hash (TxID)</label>
+                          <input 
+                              type="text" 
+                              placeholder="Paste the transaction hash here..."
+                              value={txHash}
+                              onChange={(e) => setTxHash(e.target.value)}
+                              className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-orange-500 font-mono text-xs"
+                          />
+                      </div>
+                      <p className="text-[10px] text-slate-500 text-center">
+                          We will verify the transaction on the blockchain. This usually takes 1-5 minutes.
                       </p>
                   </div>
               );
@@ -387,13 +462,13 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ user, onUpgrade, onLogo
                                             className="w-full mt-6 bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-lg shadow-lg shadow-blue-900/20 transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                                         >
                                             {isProcessing ? (
-                                                <><Loader2 className="animate-spin" size={18}/> Processing...</>
+                                                <><Loader2 className="animate-spin" size={18}/> Verifying...</>
                                             ) : (
                                                 <><Check size={18} /> Confirm Subscription</>
                                             )}
                                         </button>
                                     )}
-                                    <p className="text-[10px] text-slate-500 mt-4 text-center">Secure payment processing via Stripe/PayPal.</p>
+                                    <p className="text-[10px] text-slate-500 mt-4 text-center">Secure payment processing via Stripe/PayPal/Crypto.</p>
                                 </div>
                             )}
                         </div>

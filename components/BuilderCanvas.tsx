@@ -355,7 +355,7 @@ const BuilderCanvas: React.FC<BuilderCanvasProps> = ({ blocks, setBlocks, onGene
         </div>
         
         <div className="flex-1 overflow-y-auto p-4 space-y-6">
-          {Object.entries(groupedBlocks).map(([category, items]) => (
+          {(Object.entries(groupedBlocks) as [string, LibraryBlock[]][]).map(([category, items]) => (
             items.length > 0 && (
               <div key={category}>
                 <h4 className={`text-xs font-bold uppercase tracking-wider mb-2 flex items-center gap-2 ${

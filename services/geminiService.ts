@@ -32,6 +32,13 @@ export const generateFreqtradeCode = async (blocks: StrategyBlock[], strategyNam
     });
 
     if (response.status === 401) throw new Error("API Key Missing. Please check Settings.");
+    
+    // Check for HTML response (server error/fallback)
+    const contentType = response.headers.get('content-type');
+    if (contentType && contentType.includes('text/html')) {
+        throw new Error("Server error (HTML response). Service may be down.");
+    }
+
     if (!response.ok) throw new Error("AI Generation failed");
     
     const result = await response.json();
@@ -79,6 +86,12 @@ export const generateMarketStrategy = async (userContext: string): Promise<{ blo
     });
 
     if (response.status === 401) throw new Error("API Key Missing. Please check Settings.");
+    
+    const contentType = response.headers.get('content-type');
+    if (contentType && contentType.includes('text/html')) {
+        throw new Error("Server endpoint not found (HTML response).");
+    }
+
     if (!response.ok) throw new Error("Strategy Architect failed");
     return await response.json();
   } catch (error) {
@@ -114,6 +127,12 @@ export const getMarketNews = async (customInstruction?: string): Promise<{ news:
     });
 
     if (response.status === 401) throw new Error("API Key Missing");
+
+    const contentType = response.headers.get('content-type');
+    if (contentType && contentType.includes('text/html')) {
+        throw new Error("Service Unavailable (HTML response).");
+    }
+
     if (!response.ok) throw new Error("News fetch failed");
     const result = await response.json();
 
@@ -128,7 +147,14 @@ export const getMarketNews = async (customInstruction?: string): Promise<{ news:
     return result;
   } catch (error) {
     console.error("Failed to fetch news", error);
-    const errorMessage = String(error).includes("API Key") ? "Gemini API Key missing. Configure in Settings." : "Failed to load live data.";
+    let errorMessage = "Failed to load live data.";
+    
+    if (String(error).includes("API Key")) {
+        errorMessage = "Gemini API Key missing. Configure in Settings.";
+    } else if (String(error).includes("Service Unavailable")) {
+        errorMessage = "Server API endpoint unreachable.";
+    }
+
     return {
         news: [
             { title: "Market Data Unavailable", source: "System", summary: errorMessage, sentiment: "Neutral", url: "" }

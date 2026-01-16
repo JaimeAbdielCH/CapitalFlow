@@ -1,5 +1,5 @@
 import React from 'react';
-import { Layers, BarChart2, Settings, Code, Database, Terminal, BrainCircuit, Lock, X } from 'lucide-react';
+import { Layers, BarChart2, Settings, Code, Database, Terminal, BrainCircuit, Lock, X, CircleDashed } from 'lucide-react';
 import { ViewMode } from '../types';
 
 interface SidebarProps {
@@ -19,6 +19,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentView, setView, isPro, onClose 
   const proTools = [
     { id: 'AI_STRATEGY', label: 'AI Strategy', icon: <BrainCircuit size={20} />, locked: !isPro },
     { id: 'MARKET_DATA', label: 'Market Data', icon: <Database size={20} />, locked: !isPro },
+    { id: 'CRYPTO_BUBBLE', label: 'Crypto Bubble', icon: <CircleDashed size={20} />, locked: !isPro },
     { id: 'ANALYTICS', label: 'Analytics', icon: <BarChart2 size={20} />, locked: !isPro },
   ];
 

@@ -4,9 +4,11 @@ import { getMarketNews } from '../services/geminiService';
 import { NewsItem, TrendingTicker } from '../types';
 
 const DEFAULT_PROMPT = `You are a financial news analyst.
-1. Find the top 10 most important and recent news headlines (last 24 hours) affecting the Crypto (Bitcoin, Ethereum) and Global Financial markets using Google Search.
-2. Identify 4 currently trending/gaining financial instruments (Crypto or Stocks) based on the search results.
-3. Identify 4 currently top losing/underperforming financial instruments (Crypto or Stocks) based on the search results.`;
+1. Find the top 5 most important and recent news headlines (last 24 hours) affecting the Crypto and Global Financial markets using Google Search.
+2. Identify 3 currently trending/gaining financial instruments.
+3. Identify 3 currently top losing/underperforming financial instruments.
+
+The system will enforce a strict JSON schema for the output containing: news, marketSummary, trending, losers.`;
 
 const MarketDashboard: React.FC = () => {
   const [news, setNews] = useState<NewsItem[]>([]);
@@ -236,12 +238,12 @@ const MarketDashboard: React.FC = () => {
             </div>
         </div>
 
-        {/* News Feed - 10 Items */}
+        {/* News Feed - 5 Items */}
         <div>
-          <h3 className="text-sm font-bold text-slate-500 uppercase tracking-wider mb-4">Trending Headlines (Top 10)</h3>
+          <h3 className="text-sm font-bold text-slate-500 uppercase tracking-wider mb-4">Trending Headlines (Top 5)</h3>
           <div className="grid gap-4">
             {loading ? (
-              [1, 2, 3, 4, 5].map(i => (
+              [1, 2, 3].map(i => (
                 <div key={i} className="h-24 bg-slate-900 rounded-xl animate-pulse border border-slate-800"></div>
               ))
             ) : (
