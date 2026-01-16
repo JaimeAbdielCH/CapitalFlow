@@ -1,14 +1,15 @@
 import React from 'react';
-import { Layers, BarChart2, Settings, Code, Database, Terminal, BrainCircuit, Lock } from 'lucide-react';
+import { Layers, BarChart2, Settings, Code, Database, Terminal, BrainCircuit, Lock, X } from 'lucide-react';
 import { ViewMode } from '../types';
 
 interface SidebarProps {
   currentView: ViewMode;
   setView: (view: ViewMode) => void;
   isPro: boolean;
+  onClose?: () => void;
 }
 
-const Sidebar: React.FC<SidebarProps> = ({ currentView, setView, isPro }) => {
+const Sidebar: React.FC<SidebarProps> = ({ currentView, setView, isPro, onClose }) => {
   const navItems = [
     { id: 'BUILDER', label: 'Strategy Builder', icon: <Layers size={20} />, locked: false },
     { id: 'BACKTEST', label: 'Backtesting', icon: <Terminal size={20} />, locked: false },
@@ -22,21 +23,29 @@ const Sidebar: React.FC<SidebarProps> = ({ currentView, setView, isPro }) => {
   ];
 
   return (
-    <div className="w-64 bg-slate-900 border-r border-slate-700 flex flex-col h-full text-slate-300">
-      <div className="p-6 flex items-center gap-3 border-b border-slate-800">
-        <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center text-white font-bold">
-          C
+    <div className="w-full h-full bg-slate-900 border-r border-slate-700 flex flex-col text-slate-300 shadow-xl md:shadow-none">
+      <div className="p-6 flex items-center justify-between border-b border-slate-800">
+        <div className="flex items-center gap-3">
+            <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center text-white font-bold">
+            C
+            </div>
+            <div>
+            <h1 className="font-bold text-white tracking-tight">Capital Flow</h1>
+            <p className="text-xs text-slate-500 flex items-center gap-1">
+                v2.1.0 
+                {isPro && <span className="bg-yellow-500 text-slate-900 px-1 rounded text-[9px] font-bold">PRO</span>}
+            </p>
+            </div>
         </div>
-        <div>
-          <h1 className="font-bold text-white tracking-tight">Capital Flow</h1>
-          <p className="text-xs text-slate-500 flex items-center gap-1">
-             v2.1.0 
-             {isPro && <span className="bg-yellow-500 text-slate-900 px-1 rounded text-[9px] font-bold">PRO</span>}
-          </p>
-        </div>
+        {/* Mobile Close Button */}
+        {onClose && (
+            <button onClick={onClose} className="md:hidden text-slate-400 hover:text-white">
+                <X size={20} />
+            </button>
+        )}
       </div>
 
-      <nav className="flex-1 p-4 space-y-2">
+      <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
         <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2 px-2">Main</div>
         {navItems.map((item) => (
           <button

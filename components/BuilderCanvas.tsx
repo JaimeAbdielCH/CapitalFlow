@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { StrategyBlock, BlockType } from '../types';
-import { Plus, Trash2, ArrowRight, Settings, PlayCircle, Zap, Code, Layers, LayoutTemplate, X, CheckCircle, Search, Filter, Edit, Save } from 'lucide-react';
+import { Plus, Trash2, ArrowRight, Settings, PlayCircle, Zap, Code, Layers, LayoutTemplate, X, CheckCircle, Search, Filter, Edit, Save, ChevronDown, ChevronUp } from 'lucide-react';
 import { generateFreqtradeCode } from '../services/geminiService';
 
 interface BuilderCanvasProps {
@@ -100,6 +100,9 @@ const BuilderCanvas: React.FC<BuilderCanvasProps> = ({ blocks, setBlocks, onGene
   const [showTemplateModal, setShowTemplateModal] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   
+  // Mobile Library State
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  
   // Edit Params State
   const [editingBlock, setEditingBlock] = useState<StrategyBlock | null>(null);
   const [tempParams, setTempParams] = useState<Record<string, any>>({});
@@ -110,6 +113,10 @@ const BuilderCanvas: React.FC<BuilderCanvasProps> = ({ blocks, setBlocks, onGene
       id: Math.random().toString(36).substr(2, 9),
     };
     setBlocks([...blocks, newBlock]);
+    // Optionally close library on mobile after add
+    if (window.innerWidth < 768) {
+        setLibraryOpen(false);
+    }
   };
 
   const removeBlock = (id: string) => {
@@ -201,7 +208,7 @@ const BuilderCanvas: React.FC<BuilderCanvasProps> = ({ blocks, setBlocks, onGene
   }, [filteredBlocks]);
 
   return (
-    <div className="flex flex-1 h-full overflow-hidden bg-slate-950 relative">
+    <div className="flex flex-col md:flex-row flex-1 h-full overflow-hidden bg-slate-950 relative">
       {/* Params Editor Modal */}
       {editingBlock && (
         <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
@@ -321,10 +328,20 @@ const BuilderCanvas: React.FC<BuilderCanvasProps> = ({ blocks, setBlocks, onGene
         </div>
       )}
 
-      {/* Component Library Sidebar */}
-      <div className="w-72 border-r border-slate-800 flex flex-col bg-slate-900/50">
-        <div className="p-4 border-b border-slate-800 bg-slate-900">
-           <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">Library</h3>
+      {/* Component Library Sidebar (Responsive Collapsible on Mobile) */}
+      <div className={`
+          border-r border-slate-800 flex flex-col bg-slate-900/50 transition-all duration-300
+          md:w-72 md:h-full md:relative md:flex
+          ${libraryOpen ? 'h-1/2 border-b absolute top-0 left-0 right-0 z-20 bg-slate-900 shadow-xl' : 'h-0 overflow-hidden md:h-full'}
+      `}>
+        <div className="p-4 border-b border-slate-800 bg-slate-900 sticky top-0 z-10">
+           <div className="flex justify-between items-center mb-3">
+                <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">Library</h3>
+                {/* Mobile Close Button */}
+                <button className="md:hidden text-slate-500" onClick={() => setLibraryOpen(false)}>
+                    <X size={16}/>
+                </button>
+           </div>
            <div className="relative">
              <Search size={14} className="absolute left-3 top-2.5 text-slate-500" />
              <input 
@@ -384,18 +401,33 @@ const BuilderCanvas: React.FC<BuilderCanvasProps> = ({ blocks, setBlocks, onGene
 
       {/* Canvas Area */}
       <div className="flex-1 flex flex-col h-full relative min-w-0">
-        <div className="h-16 border-b border-slate-800 flex items-center justify-between px-6 bg-slate-900 shrink-0">
-           <div className="flex items-center gap-4 min-w-0">
-              <span className="text-slate-400 text-sm whitespace-nowrap">Strategy Name:</span>
-              <input 
-                type="text" 
-                value={strategyName} 
-                onChange={(e) => setStrategyName(e.target.value)}
-                className="bg-slate-950 border border-slate-700 rounded px-3 py-1 text-white text-sm focus:outline-none focus:border-blue-500 w-64"
-              />
+        
+        {/* Mobile Header for Library Toggle */}
+        <div className="md:hidden bg-slate-900 border-b border-slate-800 p-2 flex justify-between items-center">
+             <button 
+                onClick={() => setLibraryOpen(!libraryOpen)}
+                className="flex items-center gap-2 text-sm text-blue-400 px-3 py-1.5 bg-blue-900/20 rounded-md font-medium"
+             >
+                {libraryOpen ? <ChevronUp size={16}/> : <Plus size={16}/>}
+                {libraryOpen ? 'Close Library' : 'Add Component'}
+             </button>
+        </div>
+
+        {/* Toolbar */}
+        <div className="h-auto md:h-16 border-b border-slate-800 flex flex-col md:flex-row items-start md:items-center justify-between p-4 bg-slate-900 shrink-0 gap-3">
+           <div className="flex flex-col md:flex-row items-start md:items-center gap-2 md:gap-4 w-full md:w-auto">
+              <div className="flex items-center gap-2 w-full md:w-auto">
+                  <span className="text-slate-400 text-sm whitespace-nowrap">Name:</span>
+                  <input 
+                    type="text" 
+                    value={strategyName} 
+                    onChange={(e) => setStrategyName(e.target.value)}
+                    className="bg-slate-950 border border-slate-700 rounded px-3 py-1 text-white text-sm focus:outline-none focus:border-blue-500 w-full md:w-64"
+                  />
+              </div>
               <button 
                 onClick={() => setShowTemplateModal(true)}
-                className="text-slate-400 hover:text-white hover:bg-slate-800 px-3 py-1.5 rounded-md text-sm transition-all flex items-center gap-2 border border-slate-800 hover:border-slate-600 whitespace-nowrap"
+                className="text-slate-400 hover:text-white hover:bg-slate-800 px-3 py-1.5 rounded-md text-sm transition-all flex items-center gap-2 border border-slate-800 hover:border-slate-600 w-full md:w-auto justify-center md:justify-start"
               >
                 <LayoutTemplate size={14} />
                 Templates
@@ -404,28 +436,31 @@ const BuilderCanvas: React.FC<BuilderCanvasProps> = ({ blocks, setBlocks, onGene
            <button 
              onClick={handleGenerate}
              disabled={blocks.length === 0}
-             className="bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2 transition-colors shadow-lg shadow-blue-900/20 whitespace-nowrap ml-4"
+             className="bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center justify-center gap-2 transition-colors shadow-lg shadow-blue-900/20 w-full md:w-auto"
            >
              <Code size={16} />
              Generate Python Code
            </button>
         </div>
 
-        <div className="flex-1 p-8 overflow-y-auto bg-[url('https://www.transparenttextures.com/patterns/dark-matter.png')]">
+        <div className="flex-1 p-4 md:p-8 overflow-y-auto bg-[url('https://www.transparenttextures.com/patterns/dark-matter.png')]">
           {blocks.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-slate-600 border-2 border-dashed border-slate-800 rounded-xl">
+            <div className="h-full flex flex-col items-center justify-center text-slate-600 border-2 border-dashed border-slate-800 rounded-xl p-4 text-center">
               <Layers size={48} className="mb-4 opacity-50" />
-              <p className="text-lg font-medium">Drag & Drop or Click components to build your strategy</p>
-              <p className="text-sm mt-2">Start with an Indicator, add a Condition, then an Action.</p>
+              <p className="text-lg font-medium">Build your strategy</p>
+              <p className="text-sm mt-2">Open the library to add indicators and logic.</p>
               <button 
-                onClick={() => setShowTemplateModal(true)}
+                onClick={() => {
+                    if (window.innerWidth < 768) setLibraryOpen(true);
+                    else setShowTemplateModal(true);
+                }}
                 className="mt-6 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-blue-400 rounded-lg text-sm font-medium transition-colors border border-slate-700 hover:border-blue-500/50"
               >
-                Browse Templates
+                {window.innerWidth < 768 ? 'Open Component Library' : 'Browse Templates'}
               </button>
             </div>
           ) : (
-            <div className="max-w-2xl mx-auto space-y-4">
+            <div className="max-w-2xl mx-auto space-y-4 pb-20 md:pb-0">
               {blocks.map((block, index) => (
                 <div key={block.id} className="relative group">
                   {index > 0 && (
@@ -438,10 +473,10 @@ const BuilderCanvas: React.FC<BuilderCanvasProps> = ({ blocks, setBlocks, onGene
                       <div>
                         <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">{block.type}</span>
                         <h4 className="text-lg font-semibold text-white mt-1">{block.name}</h4>
-                        <div className="text-xs text-slate-400 mt-2 font-mono">
+                        <div className="text-xs text-slate-400 mt-2 font-mono break-all">
                           {Object.keys(block.params).length > 0 ? (
                              Object.entries(block.params).map(([k, v]) => (
-                               <span key={k} className="mr-2 opacity-80">{k}: {v}</span>
+                               <span key={k} className="mr-2 opacity-80 inline-block">{k}: {v}</span>
                              ))
                           ) : (
                              <span className="opacity-50">No params</span>

@@ -43,14 +43,14 @@ const AnalyticsDashboard: React.FC = () => {
   }
 
   return (
-    <div className="flex-1 h-full bg-slate-950 overflow-y-auto p-8 space-y-8">
+    <div className="flex-1 h-full bg-slate-950 overflow-y-auto p-4 md:p-8 space-y-6 md:space-y-8">
       {/* Header */}
-      <div className="flex justify-between items-end">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
         <div>
           <h1 className="text-2xl font-bold text-white mb-2">Performance Analytics</h1>
           <p className="text-slate-400 text-sm">Real-time tracking of active Freqtrade strategies.</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 w-full md:w-auto overflow-x-auto pb-1 md:pb-0">
             <button className="px-3 py-1.5 bg-slate-900 border border-slate-700 rounded text-xs text-white hover:bg-slate-800 transition-colors">1D</button>
             <button className="px-3 py-1.5 bg-slate-900 border border-slate-700 rounded text-xs text-white hover:bg-slate-800 transition-colors">1W</button>
             <button className="px-3 py-1.5 bg-blue-600 border border-blue-500 rounded text-xs text-white font-medium">1M</button>
@@ -59,7 +59,7 @@ const AnalyticsDashboard: React.FC = () => {
       </div>
 
       {/* Stats Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard 
           title="Total Net Profit" 
           value={`$${data.metrics.totalProfit.toLocaleString()}`} 
@@ -93,11 +93,11 @@ const AnalyticsDashboard: React.FC = () => {
       {/* Main Charts Area */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Equity Curve */}
-        <div className="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-6 shadow-xl">
+        <div className="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-4 md:p-6 shadow-xl">
           <h3 className="text-sm font-bold text-slate-500 uppercase tracking-wider mb-6 flex items-center gap-2">
             <TrendingUp size={16} /> Equity Curve
           </h3>
-          <div className="h-[300px] w-full">
+          <div className="h-[250px] md:h-[300px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={data.equity}>
                 <defs>
@@ -139,11 +139,11 @@ const AnalyticsDashboard: React.FC = () => {
         </div>
 
         {/* Monthly Performance */}
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 shadow-xl">
+        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 md:p-6 shadow-xl">
           <h3 className="text-sm font-bold text-slate-500 uppercase tracking-wider mb-6 flex items-center gap-2">
             <Calendar size={16} /> Monthly Returns
           </h3>
-          <div className="h-[300px] w-full">
+          <div className="h-[250px] md:h-[300px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={data.monthly}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" vertical={false} />
@@ -165,14 +165,14 @@ const AnalyticsDashboard: React.FC = () => {
 
       {/* Recent Trades Table */}
       <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-xl">
-        <div className="p-6 border-b border-slate-800 flex justify-between items-center">
+        <div className="p-4 md:p-6 border-b border-slate-800 flex justify-between items-center">
              <h3 className="text-sm font-bold text-slate-500 uppercase tracking-wider flex items-center gap-2">
                 <Activity size={16} /> Recent Trades
              </h3>
-             <button className="text-xs text-blue-500 hover:text-blue-400 font-medium transition-colors">View All History ({data.metrics.totalTrades})</button>
+             <button className="text-xs text-blue-500 hover:text-blue-400 font-medium transition-colors">View All ({data.metrics.totalTrades})</button>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm text-slate-400">
+          <table className="w-full text-left text-sm text-slate-400 min-w-[800px]">
             <thead className="bg-slate-950 text-slate-500 uppercase text-xs font-semibold">
               <tr>
                 <th className="px-6 py-4">Date</th>

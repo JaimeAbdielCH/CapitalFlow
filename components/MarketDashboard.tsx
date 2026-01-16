@@ -123,7 +123,7 @@ const MarketDashboard: React.FC = () => {
            <h1 className="text-xl font-bold text-white flex items-center gap-2">
              <Globe className="text-blue-500" /> Market Intelligence
            </h1>
-           <p className="text-xs text-slate-400 mt-1">Real-time insights powered by Gemini Google Search</p>
+           <p className="text-xs text-slate-400 mt-1 hidden sm:block">Real-time insights powered by Gemini Google Search</p>
         </div>
         <div className="flex items-center gap-3">
              <button
@@ -144,14 +144,14 @@ const MarketDashboard: React.FC = () => {
                 </button>
                 {tokenUsage > 0 && (
                     <span className="text-[10px] text-slate-500 font-mono flex items-center gap-1">
-                    <Zap size={10} className="text-yellow-500/50" /> {tokenUsage} tokens
+                    <Zap size={10} className="text-yellow-500/50" /> {tokenUsage}
                     </span>
                 )}
             </div>
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-6 space-y-6">
+      <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-6">
         {/* Market Sentiment Hero */}
         <div className="bg-gradient-to-r from-blue-900/20 to-purple-900/20 border border-slate-800 rounded-xl p-6 relative overflow-hidden">
           <div className="absolute top-0 right-0 p-4 opacity-10">
@@ -164,7 +164,7 @@ const MarketDashboard: React.FC = () => {
                 <div className="h-4 w-2/3 bg-slate-800 rounded animate-pulse"></div>
              </div>
           ) : (
-             <p className="text-lg text-slate-200 font-medium leading-relaxed max-w-4xl">
+             <p className="text-base md:text-lg text-slate-200 font-medium leading-relaxed max-w-4xl">
                {marketSummary}
              </p>
           )}
@@ -175,7 +175,7 @@ const MarketDashboard: React.FC = () => {
             <h3 className="text-xs font-bold text-green-500 uppercase tracking-wider mb-3 flex items-center gap-2">
                <TrendingUp size={14}/> Top Gainers
             </h3>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
             {loading ? (
                 [1, 2, 3, 4].map(i => (
                     <div key={i} className="h-20 bg-slate-900 rounded-lg animate-pulse border border-slate-800"></div>
@@ -195,7 +195,7 @@ const MarketDashboard: React.FC = () => {
                         </div>
                     ))
                 ) : (
-                    <div className="col-span-4 text-center text-xs text-slate-500 py-4 border border-dashed border-slate-800 rounded-lg">
+                    <div className="col-span-1 sm:col-span-2 md:col-span-4 text-center text-xs text-slate-500 py-4 border border-dashed border-slate-800 rounded-lg">
                         No gainers data available
                     </div>
                 )
@@ -208,7 +208,7 @@ const MarketDashboard: React.FC = () => {
             <h3 className="text-xs font-bold text-red-500 uppercase tracking-wider mb-3 flex items-center gap-2">
                <TrendingDown size={14}/> Top Losers
             </h3>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
             {loading ? (
                 [1, 2, 3, 4].map(i => (
                     <div key={i} className="h-20 bg-slate-900 rounded-lg animate-pulse border border-slate-800"></div>
@@ -228,7 +228,7 @@ const MarketDashboard: React.FC = () => {
                         </div>
                     ))
                 ) : (
-                    <div className="col-span-4 text-center text-xs text-slate-500 py-4 border border-dashed border-slate-800 rounded-lg">
+                    <div className="col-span-1 sm:col-span-2 md:col-span-4 text-center text-xs text-slate-500 py-4 border border-dashed border-slate-800 rounded-lg">
                         No losers data available
                     </div>
                 )
@@ -250,7 +250,7 @@ const MarketDashboard: React.FC = () => {
                   <div key={idx} className={`bg-slate-900 hover:bg-slate-800/80 border border-slate-800 rounded-xl p-5 transition-all group ${item.source === 'System' ? 'border-red-900/50 bg-red-900/10' : ''}`}>
                     <div className="flex justify-between items-start">
                        <div className="flex-1">
-                          <div className="flex items-center gap-2 mb-2">
+                          <div className="flex flex-wrap items-center gap-2 mb-2">
                              {item.source === 'System' ? (
                                 <span className="text-xs font-bold text-red-400 bg-red-400/10 px-2 py-0.5 rounded flex items-center gap-1">
                                     <AlertTriangle size={12} /> System Error
