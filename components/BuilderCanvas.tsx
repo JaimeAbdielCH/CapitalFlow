@@ -1,0 +1,373 @@
+import React, { useState, useMemo } from 'react';
+import { StrategyBlock, BlockType } from '../types';
+import { Plus, Trash2, ArrowRight, Settings, PlayCircle, Zap, Code, Layers, LayoutTemplate, X, CheckCircle, Search, Filter } from 'lucide-react';
+import { generateFreqtradeCode } from '../services/geminiService';
+
+interface BuilderCanvasProps {
+  blocks: StrategyBlock[];
+  setBlocks: React.Dispatch<React.SetStateAction<StrategyBlock[]>>;
+  onGenerateCode: (code: string, explanation: string) => void;
+  setLoading: (loading: boolean) => void;
+}
+
+// Extended type for the library to include categorization
+type LibraryBlock = Omit<StrategyBlock, 'id'> & { category: string };
+
+const availableBlocks: LibraryBlock[] = [
+  // --- Trend Indicators ---
+  { type: BlockType.INDICATOR, category: 'Trend', name: 'SMA', params: { period: 20 }, description: 'Simple Moving Average' },
+  { type: BlockType.INDICATOR, category: 'Trend', name: 'EMA', params: { period: 20 }, description: 'Exponential Moving Average' },
+  { type: BlockType.INDICATOR, category: 'Trend', name: 'MACD', params: { fast: 12, slow: 26, signal: 9 }, description: 'Moving Average Convergence Divergence' },
+  { type: BlockType.INDICATOR, category: 'Trend', name: 'ADX', params: { period: 14 }, description: 'Average Directional Index (Trend Strength)' },
+  { type: BlockType.INDICATOR, category: 'Trend', name: 'Parabolic SAR', params: { step: 0.02, max: 0.2 }, description: 'Stop and Reverse' },
+  { type: BlockType.INDICATOR, category: 'Trend', name: 'Ichimoku Cloud', params: {}, description: 'Trend identification system' },
+
+  // --- Momentum Indicators ---
+  { type: BlockType.INDICATOR, category: 'Momentum', name: 'RSI', params: { period: 14 }, description: 'Relative Strength Index' },
+  { type: BlockType.INDICATOR, category: 'Momentum', name: 'Stochastic', params: { k: 14, d: 3, slow: 3 }, description: 'Stochastic Oscillator' },
+  { type: BlockType.INDICATOR, category: 'Momentum', name: 'MFI', params: { period: 14 }, description: 'Money Flow Index' },
+  { type: BlockType.INDICATOR, category: 'Momentum', name: 'CCI', params: { period: 14 }, description: 'Commodity Channel Index' },
+  { type: BlockType.INDICATOR, category: 'Momentum', name: 'Williams %R', params: { period: 14 }, description: 'Williams Percent Range' },
+  { type: BlockType.INDICATOR, category: 'Momentum', name: 'TSI', params: { high: 25, low: 13 }, description: 'True Strength Index' },
+
+  // --- Volatility Indicators ---
+  { type: BlockType.INDICATOR, category: 'Volatility', name: 'Bollinger Bands', params: { period: 20, stdDev: 2 }, description: 'Volatility Envelopes' },
+  { type: BlockType.INDICATOR, category: 'Volatility', name: 'ATR', params: { period: 14 }, description: 'Average True Range' },
+  { type: BlockType.INDICATOR, category: 'Volatility', name: 'Keltner Channels', params: { period: 20, multiplier: 2 }, description: 'Volatility-based envelopes' },
+
+  // --- Volume Indicators ---
+  { type: BlockType.INDICATOR, category: 'Volume', name: 'OBV', params: {}, description: 'On-Balance Volume' },
+  { type: BlockType.INDICATOR, category: 'Volume', name: 'VWAP', params: {}, description: 'Volume Weighted Average Price' },
+  { type: BlockType.INDICATOR, category: 'Volume', name: 'Chaikin Money Flow', params: { period: 20 }, description: 'Volume Flow Indicator' },
+
+  // --- Logic / Conditions ---
+  { type: BlockType.CONDITION, category: 'Logic', name: 'Crosses Above', params: { value: 0 }, description: 'Signal Crossover' },
+  { type: BlockType.CONDITION, category: 'Logic', name: 'Crosses Below', params: { value: 0 }, description: 'Signal Crossunder' },
+  { type: BlockType.CONDITION, category: 'Logic', name: 'Is Greater Than', params: { value: 0 }, description: 'Comparison >' },
+  { type: BlockType.CONDITION, category: 'Logic', name: 'Is Less Than', params: { value: 0 }, description: 'Comparison <' },
+  { type: BlockType.CONDITION, category: 'Logic', name: 'Is Equal To', params: { value: 0 }, description: 'Comparison ==' },
+  { type: BlockType.CONDITION, category: 'Logic', name: 'AND', params: {}, description: 'Logical Operator' },
+  { type: BlockType.CONDITION, category: 'Logic', name: 'OR', params: {}, description: 'Logical Operator' },
+  { type: BlockType.CONDITION, category: 'Logic', name: 'Volume > SMA', params: { period: 20 }, description: 'Volume Spike Check' },
+
+  // --- Execution ---
+  { type: BlockType.ACTION, category: 'Execution', name: 'Enter Long', params: { stake: '100%' }, description: 'Open Long Position' },
+  { type: BlockType.ACTION, category: 'Execution', name: 'Exit Long', params: { reason: 'Signal' }, description: 'Close Long Position' },
+  { type: BlockType.ACTION, category: 'Execution', name: 'Enter Short', params: { stake: '100%' }, description: 'Open Short Position' },
+  { type: BlockType.ACTION, category: 'Execution', name: 'Exit Short', params: { reason: 'Signal' }, description: 'Close Short Position' },
+  { type: BlockType.ACTION, category: 'Execution', name: 'Stop Loss', params: { value: -0.10 }, description: 'Risk Management' },
+  { type: BlockType.ACTION, category: 'Execution', name: 'Take Profit', params: { value: 0.05 }, description: 'Profit Taking' },
+];
+
+const TEMPLATES = [
+  {
+    name: "RSI Reversal Classic",
+    description: "Ideal for beginners. Buys when the asset is oversold (<30) and sells when overbought (>70).",
+    difficulty: "Beginner",
+    blocks: [
+      { type: BlockType.INDICATOR, name: 'RSI', params: { period: 14 } },
+      { type: BlockType.CONDITION, name: 'Is Less Than', params: { value: 30 } },
+      { type: BlockType.ACTION, name: 'Enter Long', params: { stake: '100%' } },
+      { type: BlockType.INDICATOR, name: 'RSI', params: { period: 14 } },
+      { type: BlockType.CONDITION, name: 'Is Greater Than', params: { value: 70 } },
+      { type: BlockType.ACTION, name: 'Exit Long', params: { reason: 'RSI Overbought' } }
+    ]
+  },
+  {
+    name: "MACD Trend Rider",
+    description: "Follows market momentum. Enters when the MACD line crosses above the signal line.",
+    difficulty: "Intermediate",
+    blocks: [
+      { type: BlockType.INDICATOR, name: 'MACD', params: { fast: 12, slow: 26, signal: 9 } },
+      { type: BlockType.CONDITION, name: 'Crosses Above', params: { value: 'Signal Line' } },
+      { type: BlockType.ACTION, name: 'Enter Long', params: { stake: '100%' } }
+    ]
+  },
+  {
+    name: "Bollinger Mean Reversion",
+    description: "Capitalize on volatility. Buy when price hits the lower band, anticipating a return to the mean.",
+    difficulty: "Advanced",
+    blocks: [
+      { type: BlockType.INDICATOR, name: 'Bollinger Bands', params: { period: 20, stdDev: 2 } },
+      { type: BlockType.CONDITION, name: 'Is Less Than', params: { value: 'Lower Band' } },
+      { type: BlockType.ACTION, name: 'Enter Long', params: { stake: '100%' } }
+    ]
+  }
+];
+
+const BuilderCanvas: React.FC<BuilderCanvasProps> = ({ blocks, setBlocks, onGenerateCode, setLoading }) => {
+  const [strategyName, setStrategyName] = useState("MyAlphaStrategy_v1");
+  const [showTemplateModal, setShowTemplateModal] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
+
+  const addBlock = (template: Omit<StrategyBlock, 'id'>) => {
+    const newBlock: StrategyBlock = {
+      ...template,
+      id: Math.random().toString(36).substr(2, 9),
+    };
+    setBlocks([...blocks, newBlock]);
+  };
+
+  const removeBlock = (id: string) => {
+    setBlocks(blocks.filter(b => b.id !== id));
+  };
+
+  const loadTemplate = (template: typeof TEMPLATES[0]) => {
+    const newBlocks = template.blocks.map(b => ({
+      ...b,
+      id: Math.random().toString(36).substr(2, 9),
+    }));
+    setBlocks(newBlocks as StrategyBlock[]);
+    setStrategyName(template.name.replace(/\s+/g, '') + "_v1");
+    setShowTemplateModal(false);
+  };
+
+  const handleGenerate = async () => {
+    if (blocks.length === 0) return;
+    setLoading(true);
+    try {
+      const result = await generateFreqtradeCode(blocks, strategyName);
+      onGenerateCode(result.code, result.explanation);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getBlockColor = (type: BlockType) => {
+    switch (type) {
+      case BlockType.INDICATOR: return 'border-l-4 border-l-purple-500 bg-slate-800';
+      case BlockType.CONDITION: return 'border-l-4 border-l-yellow-500 bg-slate-800';
+      case BlockType.ACTION: return 'border-l-4 border-l-green-500 bg-slate-800';
+      default: return 'bg-slate-800';
+    }
+  };
+
+  const filteredBlocks = useMemo(() => {
+    return availableBlocks.filter(block => 
+      block.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
+      block.description?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      block.category.toLowerCase().includes(searchTerm.toLowerCase())
+    );
+  }, [searchTerm]);
+
+  const groupedBlocks = useMemo(() => {
+    const groups: Record<string, LibraryBlock[]> = {};
+    const categoryOrder = ['Trend', 'Momentum', 'Volatility', 'Volume', 'Logic', 'Execution'];
+    
+    // Initialize groups in specific order
+    categoryOrder.forEach(cat => groups[cat] = []);
+
+    filteredBlocks.forEach(block => {
+      if (!groups[block.category]) groups[block.category] = [];
+      groups[block.category].push(block);
+    });
+
+    return groups;
+  }, [filteredBlocks]);
+
+  return (
+    <div className="flex flex-1 h-full overflow-hidden bg-slate-950 relative">
+      {/* Template Modal */}
+      {showTemplateModal && (
+        <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <div className="bg-slate-900 border border-slate-700 rounded-xl shadow-2xl max-w-4xl w-full max-h-[80vh] flex flex-col">
+            <div className="flex items-center justify-between p-6 border-b border-slate-800">
+              <div>
+                <h2 className="text-xl font-bold text-white flex items-center gap-2">
+                  <LayoutTemplate className="text-blue-500" /> Select a Strategy Template
+                </h2>
+                <p className="text-slate-400 text-sm mt-1">Start with a pre-configured strategy structure.</p>
+              </div>
+              <button 
+                onClick={() => setShowTemplateModal(false)}
+                className="text-slate-500 hover:text-white transition-colors"
+              >
+                <X size={24} />
+              </button>
+            </div>
+            
+            <div className="p-6 overflow-y-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {TEMPLATES.map((template, idx) => (
+                <div key={idx} className="bg-slate-800 border border-slate-700 rounded-lg p-5 hover:border-blue-500 hover:shadow-lg transition-all group flex flex-col h-full">
+                  <div className="flex items-center justify-between mb-3">
+                    <span className={`text-xs px-2 py-1 rounded font-medium ${
+                      template.difficulty === 'Beginner' ? 'bg-green-500/20 text-green-400' :
+                      template.difficulty === 'Intermediate' ? 'bg-yellow-500/20 text-yellow-400' :
+                      'bg-red-500/20 text-red-400'
+                    }`}>
+                      {template.difficulty}
+                    </span>
+                  </div>
+                  <h3 className="text-lg font-bold text-white mb-2 group-hover:text-blue-400 transition-colors">{template.name}</h3>
+                  <p className="text-slate-400 text-sm mb-4 flex-1">{template.description}</p>
+                  
+                  <div className="space-y-2 mb-4">
+                    {template.blocks.slice(0, 3).map((b, i) => (
+                      <div key={i} className="text-xs text-slate-500 bg-slate-900/50 p-1.5 rounded border border-slate-800 flex items-center gap-2">
+                        <div className={`w-1.5 h-1.5 rounded-full ${
+                          b.type === BlockType.INDICATOR ? 'bg-purple-500' :
+                          b.type === BlockType.CONDITION ? 'bg-yellow-500' : 'bg-green-500'
+                        }`} />
+                        {b.name}
+                      </div>
+                    ))}
+                    {template.blocks.length > 3 && (
+                      <div className="text-xs text-slate-600 pl-2">+ {template.blocks.length - 3} more blocks</div>
+                    )}
+                  </div>
+
+                  <button 
+                    onClick={() => loadTemplate(template)}
+                    className="w-full py-2 bg-slate-700 hover:bg-blue-600 text-white rounded font-medium transition-colors flex items-center justify-center gap-2"
+                  >
+                    Load Strategy
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Component Library Sidebar */}
+      <div className="w-72 border-r border-slate-800 flex flex-col bg-slate-900/50">
+        <div className="p-4 border-b border-slate-800 bg-slate-900">
+           <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">Library</h3>
+           <div className="relative">
+             <Search size={14} className="absolute left-3 top-2.5 text-slate-500" />
+             <input 
+               type="text" 
+               placeholder="Search indicators..." 
+               value={searchTerm}
+               onChange={(e) => setSearchTerm(e.target.value)}
+               className="w-full bg-slate-950 border border-slate-700 rounded-lg pl-9 pr-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500 transition-colors"
+             />
+           </div>
+        </div>
+        
+        <div className="flex-1 overflow-y-auto p-4 space-y-6">
+          {Object.entries(groupedBlocks).map(([category, items]) => (
+            items.length > 0 && (
+              <div key={category}>
+                <h4 className={`text-xs font-bold uppercase tracking-wider mb-2 flex items-center gap-2 ${
+                  category === 'Logic' ? 'text-yellow-500' : 
+                  category === 'Execution' ? 'text-green-500' : 
+                  'text-purple-400'
+                }`}>
+                  {category === 'Logic' ? <Settings size={12}/> : 
+                   category === 'Execution' ? <PlayCircle size={12}/> : 
+                   <Zap size={12}/>}
+                  {category} {category !== 'Logic' && category !== 'Execution' ? 'Indicators' : ''}
+                </h4>
+                <div className="space-y-2">
+                  {items.map((block, i) => (
+                    <div 
+                      key={i} 
+                      onClick={() => addBlock(block)} 
+                      className={`p-3 bg-slate-800 border border-slate-700 rounded cursor-pointer transition-all text-sm shadow-sm group hover:bg-slate-750 ${
+                        block.category === 'Logic' ? 'hover:border-yellow-500' :
+                        block.category === 'Execution' ? 'hover:border-green-500' :
+                        'hover:border-purple-500'
+                      }`}
+                    >
+                      <div className="font-medium text-slate-200 group-hover:text-white flex justify-between items-center">
+                        {block.name}
+                        <Plus size={14} className="opacity-0 group-hover:opacity-100 transition-opacity text-slate-400" />
+                      </div>
+                      <div className="text-xs text-slate-500 mt-0.5 line-clamp-1">{block.description}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )
+          ))}
+          {filteredBlocks.length === 0 && (
+            <div className="text-center py-8 text-slate-500 text-sm">
+              <Filter size={24} className="mx-auto mb-2 opacity-50"/>
+              No components found
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Canvas Area */}
+      <div className="flex-1 flex flex-col h-full relative min-w-0">
+        <div className="h-16 border-b border-slate-800 flex items-center justify-between px-6 bg-slate-900 shrink-0">
+           <div className="flex items-center gap-4 min-w-0">
+              <span className="text-slate-400 text-sm whitespace-nowrap">Strategy Name:</span>
+              <input 
+                type="text" 
+                value={strategyName} 
+                onChange={(e) => setStrategyName(e.target.value)}
+                className="bg-slate-950 border border-slate-700 rounded px-3 py-1 text-white text-sm focus:outline-none focus:border-blue-500 w-64"
+              />
+              <button 
+                onClick={() => setShowTemplateModal(true)}
+                className="text-slate-400 hover:text-white hover:bg-slate-800 px-3 py-1.5 rounded-md text-sm transition-all flex items-center gap-2 border border-slate-800 hover:border-slate-600 whitespace-nowrap"
+              >
+                <LayoutTemplate size={14} />
+                Templates
+              </button>
+           </div>
+           <button 
+             onClick={handleGenerate}
+             disabled={blocks.length === 0}
+             className="bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2 transition-colors shadow-lg shadow-blue-900/20 whitespace-nowrap ml-4"
+           >
+             <Code size={16} />
+             Generate Python Code
+           </button>
+        </div>
+
+        <div className="flex-1 p-8 overflow-y-auto bg-[url('https://www.transparenttextures.com/patterns/dark-matter.png')]">
+          {blocks.length === 0 ? (
+            <div className="h-full flex flex-col items-center justify-center text-slate-600 border-2 border-dashed border-slate-800 rounded-xl">
+              <Layers size={48} className="mb-4 opacity-50" />
+              <p className="text-lg font-medium">Drag & Drop or Click components to build your strategy</p>
+              <p className="text-sm mt-2">Start with an Indicator, add a Condition, then an Action.</p>
+              <button 
+                onClick={() => setShowTemplateModal(true)}
+                className="mt-6 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-blue-400 rounded-lg text-sm font-medium transition-colors border border-slate-700 hover:border-blue-500/50"
+              >
+                Browse Templates
+              </button>
+            </div>
+          ) : (
+            <div className="max-w-2xl mx-auto space-y-4">
+              {blocks.map((block, index) => (
+                <div key={block.id} className="relative group">
+                  {index > 0 && (
+                    <div className="flex justify-center py-2">
+                      <ArrowRight className="text-slate-600 transform rotate-90" size={20} />
+                    </div>
+                  )}
+                  <div className={`relative p-5 rounded-lg border border-slate-700 shadow-xl ${getBlockColor(block.type)} transition-all hover:shadow-2xl hover:border-slate-500`}>
+                    <div className="flex justify-between items-start">
+                      <div>
+                        <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">{block.type}</span>
+                        <h4 className="text-lg font-semibold text-white mt-1">{block.name}</h4>
+                        <div className="text-xs text-slate-400 mt-2 font-mono">
+                          {JSON.stringify(block.params)}
+                        </div>
+                      </div>
+                      <button 
+                        onClick={() => removeBlock(block.id)}
+                        className="text-slate-500 hover:text-red-400 transition-colors p-1"
+                      >
+                        <Trash2 size={18} />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default BuilderCanvas;

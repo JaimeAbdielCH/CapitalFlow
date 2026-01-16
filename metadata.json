@@ -1,0 +1,5 @@
+{
+  "name": "Capital Flow Strategy Builder",
+  "description": "A professional-grade visual strategy builder for algorithmic trading, optimized for Freqtrade and CCXT workflows. Features drag-and-drop logic, real-time market simulation, and AI-powered Python code generation.",
+  "requestFramePermissions": []
+}

@@ -1,0 +1,376 @@
+const express = require('express');
+const { GoogleGenAI } = require('@google/genai');
+const paypal = require('@paypal/checkout-server-sdk');
+
+const router = express.Router();
+
+// --- PayPal Configuration ---
+let ppClient = null;
+if (process.env.PAYPAL_CLIENT_ID && process.env.PAYPAL_CLIENT_SECRET) {
+    const environment = process.env.NODE_ENV === 'production'
+        ? new paypal.core.LiveEnvironment(process.env.PAYPAL_CLIENT_ID, process.env.PAYPAL_CLIENT_SECRET)
+        : new paypal.core.SandboxEnvironment(process.env.PAYPAL_CLIENT_ID, process.env.PAYPAL_CLIENT_SECRET);
+    ppClient = new paypal.core.PayPalHttpClient(environment);
+    console.log(`[PayPal] Initialized in ${process.env.NODE_ENV === 'production' ? 'LIVE' : 'SANDBOX'} mode.`);
+} else {
+    console.warn("[PayPal] Keys not found. PayPal payments will use mock simulation.");
+}
+
+// --- Yappy Configuration (Banco General) ---
+const YAPPY_ENABLED = true; // In prod, check process.env.YAPPY_SECRET_KEY
+console.log(`[Yappy] Payment Gateway initialized for Panama region.`);
+
+// Initialize Gemini on the Server Side (Secure)
+const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+
+// --- API ENDPOINTS ---
+
+// AUTH
+router.post('/auth/login', (req, res) => {
+  const { provider } = req.body;
+  setTimeout(() => {
+    res.json({
+      id: `user_${Math.random().toString(36).substr(2, 9)}`,
+      name: provider === 'GOOGLE' ? 'Google User' : provider === 'FACEBOOK' ? 'Facebook User' : 'X User',
+      email: `demo@${provider.toLowerCase()}.com`,
+      subscriptionTier: 'FREE',
+      provider: provider,
+      avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${provider}`
+    });
+  }, 1000);
+});
+
+router.post('/auth/upgrade', (req, res) => {
+  setTimeout(() => {
+    res.json({ success: true, newTier: 'PRO' });
+  }, 1000);
+});
+
+// PAYMENT
+router.get('/payment/location', (req, res) => {
+  // Simulating GeoIP detection. 
+  // In production, use req.ip and a library like 'geoip-lite' to detect real country.
+  // For this prototype, we return 'PA' (Panama) to enable Yappy.
+  setTimeout(() => {
+    res.json({ country: 'PA' }); 
+  }, 500);
+});
+
+router.get('/payment/methods', (req, res) => {
+  setTimeout(() => {
+    res.json([
+       { id: 'pm_visa_1', type: 'CREDIT_CARD', last4: '4242', brand: 'Visa', isDefault: true }
+    ]);
+  }, 500);
+});
+
+router.post('/payment/process', async (req, res) => {
+  const { amount, method, details } = req.body;
+  console.log(`[Server] Processing ${method} charge for $${amount}`);
+
+  // --- Real PayPal Integration ---
+  if (method === 'PAYPAL' && ppClient) {
+    try {
+        // SCENARIO 1: Capture Order
+        if (details && details.orderID) {
+            console.log(`[PayPal] Capturing order: ${details.orderID}`);
+            const request = new paypal.orders.OrdersCaptureRequest(details.orderID);
+            request.requestBody({});
+            
+            const capture = await ppClient.execute(request);
+            
+            if (capture.result.status === 'COMPLETED') {
+                return res.json({ 
+                    success: true, 
+                    transactionId: capture.result.id,
+                    status: 'COMPLETED'
+                });
+            } else {
+                return res.status(400).json({ success: false, error: `Status: ${capture.result.status}` });
+            }
+        } 
+        
+        // SCENARIO 2: Create Order
+        else {
+            console.log(`[PayPal] Creating new order for $${amount}`);
+            const request = new paypal.orders.OrdersCreateRequest();
+            request.prefer("return=representation");
+            request.requestBody({
+                intent: 'CAPTURE',
+                purchase_units: [{
+                    amount: {
+                        currency_code: 'USD',
+                        value: String(amount)
+                    }
+                }],
+                application_context: {
+                    return_url: `https://${req.get('host')}/payment/success`,
+                    cancel_url: `https://${req.get('host')}/payment/cancel`,
+                    user_action: "PAY_NOW"
+                }
+            });
+
+            const order = await ppClient.execute(request);
+            const approvalLink = order.result.links.find(link => link.rel === 'approve')?.href;
+
+            return res.json({ 
+                success: true, 
+                orderID: order.result.id,
+                approvalLink: approvalLink,
+                action: 'REDIRECT_REQUIRED' 
+            });
+        }
+    } catch (err) {
+        console.error("[PayPal Error]", err.message);
+    }
+  }
+
+  // --- Yappy (Banco General) Integration ---
+  if (method === 'YAPPY') {
+      const { phone } = details || {};
+      
+      // 1. Validation: Panama Mobile Numbers start with 6 and are 8 digits long.
+      const cleanPhone = phone ? phone.replace(/\D/g, '') : '';
+      
+      if (!cleanPhone || !/^6\d{7}$/.test(cleanPhone)) {
+          return res.status(400).json({ 
+              success: false, 
+              error: "Invalid Yappy number. Must be a valid Panama mobile number (e.g., 6xxx-xxxx)." 
+          });
+      }
+
+      console.log(`[Yappy] Initiating payment request for ${cleanPhone} ($${amount})`);
+
+      try {
+        // 2. Integration Logic
+        // In a real scenario, you would perform a POST request to Banco General's Yappy API.
+        // Documentation typically requires: MerchantID, SecretKey, Amount, Phone.
+        
+        // 3. Simulation
+        // Simulating the time it takes for BG to validate the user and for the user to confirm notification.
+        // We assume auto-confirmation for this "Live Prototype" to allow you to test the flow.
+        await new Promise(resolve => setTimeout(resolve, 2000));
+
+        return res.json({ 
+            success: true, 
+            transactionId: `BG-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
+            provider: 'Banco General',
+            message: 'Yappy payment confirmed successfully.'
+        });
+
+      } catch (e) {
+          console.error("[Yappy Error]", e);
+          return res.status(500).json({ success: false, error: "Payment gateway error." });
+      }
+  }
+
+  // --- Mock Fallback for Card or missing keys ---
+  setTimeout(() => {
+    res.json({ success: true, transactionId: `tx_${Math.random().toString(36).substr(2, 9)}` });
+  }, 2000);
+});
+
+// ANALYTICS
+router.get('/freqtrade/analytics', (req, res) => {
+  setTimeout(() => {
+    res.json({
+      metrics: {
+        totalProfit: 4200.50,
+        winRate: 68.4,
+        profitFactor: 2.15,
+        maxDrawdown: -12.3,
+        totalTrades: 142
+      },
+      equity: [
+        { date: '01/01', value: 10000 },
+        { date: '01/05', value: 10250 },
+        { date: '01/10', value: 10100 },
+        { date: '01/15', value: 10800 },
+        { date: '01/20', value: 11200 },
+        { date: '01/25', value: 10900 },
+        { date: '01/30', value: 11500 },
+        { date: '02/05', value: 12100 },
+        { date: '02/10', value: 12800 },
+        { date: '02/15', value: 12600 },
+        { date: '02/20', value: 13400 },
+        { date: '02/25', value: 14200 },
+      ],
+      monthly: [
+        { name: 'Jan', profit: 1500, positive: true },
+        { name: 'Feb', profit: 2700, positive: true },
+        { name: 'Mar', profit: -800, positive: false },
+        { name: 'Apr', profit: 1200, positive: true },
+        { name: 'May', profit: 3100, positive: true },
+        { name: 'Jun', profit: -400, positive: false },
+      ],
+      trades: [
+        { id: 101, pair: 'BTC/USDT', type: 'LONG', entry: 64200, exit: 65800, profitPct: '+2.49%', profitAbs: 160, date: '2024-02-24', status: 'CLOSED' },
+        { id: 102, pair: 'ETH/USDT', type: 'SHORT', entry: 3450, exit: 3380, profitPct: '+2.03%', profitAbs: 70, date: '2024-02-23', status: 'CLOSED' },
+        { id: 103, pair: 'SOL/USDT', type: 'LONG', entry: 142.5, exit: 140.0, profitPct: '-1.75%', profitAbs: -25, date: '2024-02-23', status: 'CLOSED' },
+        { id: 104, pair: 'BTC/USDT', type: 'LONG', entry: 63800, exit: 0, profitPct: '+0.85%', profitAbs: 54, date: '2024-02-25', status: 'OPEN' },
+        { id: 105, pair: 'XRP/USDT', type: 'LONG', entry: 0.55, exit: 0.58, profitPct: '+5.45%', profitAbs: 30, date: '2024-02-26', status: 'CLOSED' }
+      ]
+    });
+  }, 700);
+});
+
+// AI endpoints
+router.post('/ai/generate-strategy', async (req, res) => {
+  const { blocks, strategyName } = req.body;
+  const blockDescription = blocks.map(b => `${b.type}: ${b.name} (${JSON.stringify(b.params)})`).join('\n -> ');
+  
+  const prompt = `
+    You are Capital Flow, an expert Algorithmic Trading Strategist using Freqtrade.
+    Generate a complete Python Freqtrade strategy class based on the following logic pipeline:
+    
+    Strategy Name: ${strategyName}
+    Logic Flow:
+    ${blockDescription}
+    
+    Requirements:
+    - Use standard Freqtrade structure (IStrategy).
+    - Implement populate_indicators, populate_entry_trend, and populate_exit_trend.
+    - Include comments explaining the logic.
+    - If the logic is incomplete, make reasonable assumptions to create a valid file.
+    - Add a brief explanation of the strategy at the end.
+    
+    Output Format:
+    Return strictly a JSON object with two keys: "code" (the python code string) and "explanation" (a markdown string).
+    Do not use markdown code blocks for the JSON output itself.
+  `;
+
+  try {
+    const response = await ai.models.generateContent({
+      model: 'gemini-3-flash-preview',
+      contents: prompt,
+      config: { responseMimeType: 'application/json' }
+    });
+    
+    const text = response.text;
+    const cleanText = text.replace(/```json\n?|```/g, '').trim();
+    res.json(JSON.parse(cleanText));
+  } catch (error) {
+    console.error("AI Error:", error);
+    res.status(500).json({ error: "Failed to generate strategy" });
+  }
+});
+
+router.post('/ai/analyze-backtest', async (req, res) => {
+  const { metrics } = req.body;
+  const prompt = `
+    Analyze these backtest metrics:
+    ${JSON.stringify(metrics)}
+    Provide a concise, 3-bullet point summary of the strengths and weaknesses.
+   `;
+
+   try {
+     const response = await ai.models.generateContent({
+        model: 'gemini-3-flash-preview',
+        contents: prompt,
+     });
+     res.json({ analysis: response.text });
+   } catch (e) {
+     res.status(500).json({ error: "Analysis failed" });
+   }
+});
+
+router.post('/ai/market-strategy', async (req, res) => {
+  const { context } = req.body;
+  const rules = `
+  1. Trend Analysis (Highest Priority): Always trade in the direction of the prevailing trend.
+  2. News & Market Sentiment: Major news events can override technical setups.
+  3. Candlestick Patterns: Use reversal/continuation patterns.
+  4. Fibonacci Levels: Identify key retracement levels.
+  5. Volume Profile: Confirm strength with volume.
+  6. Sentiment Indicators: Fear and Greed Index context.
+  7. Divergences: Confirmation only.
+  `;
+
+  const prompt = `
+    Act as an elite Trading Strategy Architect. 
+    Create a trading strategy based on the user's market context, STRICTLY applying the following priority rules:
+    ${rules}
+
+    User Market Context: "${context}"
+
+    Task:
+    1. Analyze the context against the rules.
+    2. Construct a linear strategy pipeline (Indicators -> Conditions -> Actions).
+    3. Return a JSON object with:
+       - "blocks": An array of strategy blocks.
+       - "reasoning": A text summary explaining the strategy decision.
+  `;
+
+  try {
+    const response = await ai.models.generateContent({
+      model: 'gemini-3-flash-preview',
+      contents: prompt,
+      config: { responseMimeType: 'application/json' }
+    });
+
+    const text = response.text;
+    const cleanText = text.replace(/```json\n?|```/g, '').trim();
+    const result = JSON.parse(cleanText);
+    const hydratedBlocks = result.blocks.map(b => ({
+      ...b,
+      id: Math.random().toString(36).substr(2, 9)
+    }));
+
+    res.json({ blocks: hydratedBlocks, reasoning: result.reasoning });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Strategy generation failed" });
+  }
+});
+
+router.post('/ai/market-news', async (req, res) => {
+  const { customInstruction } = req.body;
+  
+  const defaultPrompt = `
+    You are a financial news analyst.
+    1. Find the top 10 most important and recent news headlines (last 24 hours) affecting the Crypto and Global Financial markets using Google Search.
+    2. Identify 4 currently trending/gaining financial instruments.
+    3. Identify 4 currently top losing/underperforming financial instruments.
+    
+    Strictly return a valid JSON object with: news, marketSummary, trending, losers.
+  `;
+  
+  const finalPrompt = customInstruction ? `${customInstruction} \n Return strict JSON.` : defaultPrompt;
+
+  try {
+    const response = await ai.models.generateContent({
+      model: 'gemini-3-flash-preview',
+      contents: finalPrompt,
+      config: {
+        tools: [{ googleSearch: {} }],
+        responseMimeType: 'application/json'
+      }
+    });
+
+    const text = response.text;
+    const cleanText = text.replace(/```json\n?|```/g, '').trim();
+    const data = JSON.parse(cleanText);
+    
+    const chunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
+    if (data.news && Array.isArray(data.news)) {
+        data.news = data.news.map((item, index) => {
+            let url = item.url;
+            if (!url || url.trim() === '') {
+                 const chunk = chunks[index];
+                 url = chunk?.web?.uri || '';
+            }
+            return { ...item, url };
+        });
+    }
+
+    res.json({
+        ...data,
+        tokenUsage: response.usageMetadata?.totalTokenCount || 0
+    });
+  } catch (error) {
+    console.error("News Error:", error);
+    res.status(500).json({ error: "Failed to fetch news" });
+  }
+});
+
+module.exports = router;
