@@ -3,6 +3,54 @@ import { analytics } from "../firebaseConfig";
 
 const CACHE_KEY = 'capital_flow_market_data_cache';
 const CACHE_DURATION = 10 * 60 * 1000; // 10 minutes
+const STORAGE_KEY_GEMINI = 'capital_flow_gemini_key';
+const ENC_PREFIX = 'ENC_v1_';
+const SALT = 'CAPITAL_FLOW_SECURE_SALT';
+
+// --- Security Utilities ---
+
+export const encryptApiKey = (key: string): string => {
+  if (!key) return '';
+  try {
+    const textToChars = (text: string) => text.split('').map(c => c.charCodeAt(0));
+    const byteHex = (n: number) => ("0" + Number(n).toString(16)).substr(-2);
+    // Simple XOR obfuscation with Salt
+    const applySaltToChar = (code: number) => textToChars(SALT).reduce((a, b) => a ^ b, code);
+
+    const obfuscated = key.split('')
+      .map(c => c.charCodeAt(0))
+      .map(applySaltToChar)
+      .map(byteHex)
+      .join('');
+      
+    return ENC_PREFIX + obfuscated;
+  } catch (e) {
+    console.error("Encryption failed", e);
+    return key;
+  }
+};
+
+export const decryptApiKey = (stored: string): string => {
+  if (!stored) return '';
+  if (!stored.startsWith(ENC_PREFIX)) return stored; // Return as-is if strictly plain text (legacy support)
+  
+  try {
+    const payload = stored.replace(ENC_PREFIX, '');
+    const textToChars = (text: string) => text.split('').map(c => c.charCodeAt(0));
+    const applySaltToChar = (code: number) => textToChars(SALT).reduce((a, b) => a ^ b, code);
+    
+    return (payload.match(/.{1,2}/g) || [])
+      .map(hex => parseInt(hex, 16))
+      .map(applySaltToChar)
+      .map(charCode => String.fromCharCode(charCode))
+      .join('');
+  } catch (e) {
+    console.error("Decryption failed", e);
+    return stored;
+  }
+};
+
+// --- Service Logic ---
 
 // Helper to log analytics safely
 const trackEvent = (eventName: string, params?: any) => {
@@ -14,9 +62,10 @@ const trackEvent = (eventName: string, params?: any) => {
 
 const getAuthHeaders = () => {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  const savedKey = localStorage.getItem('capital_flow_gemini_key');
+  const savedKey = localStorage.getItem(STORAGE_KEY_GEMINI);
   if (savedKey) {
-      headers['x-gemini-api-key'] = savedKey;
+      // Decrypt locally stored key before sending to server/using
+      headers['x-gemini-api-key'] = decryptApiKey(savedKey);
   }
   return headers;
 };

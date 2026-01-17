@@ -19,7 +19,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentView, setView, isPro, onClose 
   const proTools = [
     { id: 'AI_STRATEGY', label: 'AI Strategy', icon: <BrainCircuit size={20} />, locked: !isPro },
     { id: 'MARKET_DATA', label: 'Market Data', icon: <Database size={20} />, locked: !isPro },
-    { id: 'CRYPTO_BUBBLE', label: 'Crypto Bubble', icon: <CircleDashed size={20} />, locked: !isPro },
+    { id: 'CRYPTO_BUBBLE', label: 'Bubble Map', icon: <CircleDashed size={20} />, locked: !isPro },
     { id: 'ANALYTICS', label: 'Analytics', icon: <BarChart2 size={20} />, locked: !isPro },
   ];
 

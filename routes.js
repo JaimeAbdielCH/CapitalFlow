@@ -1,17 +1,21 @@
 const express = require('express');
 const { GoogleGenAI, Type } = require('@google/genai');
-const paypal = require('@paypal/checkout-server-sdk');
+const { Client, Environment, OrdersController } = require('@paypal/paypal-server-sdk');
 
 const router = express.Router();
 
 // --- PayPal Configuration ---
-let ppClient = null;
+let ordersController = null;
 if (process.env.PAYPAL_CLIENT_ID && process.env.PAYPAL_CLIENT_SECRET) {
-    const environment = process.env.NODE_ENV === 'production'
-        ? new paypal.core.LiveEnvironment(process.env.PAYPAL_CLIENT_ID, process.env.PAYPAL_CLIENT_SECRET)
-        : new paypal.core.SandboxEnvironment(process.env.PAYPAL_CLIENT_ID, process.env.PAYPAL_CLIENT_SECRET);
-    ppClient = new paypal.core.PayPalHttpClient(environment);
-    console.log(`[PayPal] Initialized in ${process.env.NODE_ENV === 'production' ? 'LIVE' : 'SANDBOX'} mode.`);
+    const client = new Client({
+        clientCredentialsAuthCredentials: {
+            oAuthClientId: process.env.PAYPAL_CLIENT_ID,
+            oAuthClientSecret: process.env.PAYPAL_CLIENT_SECRET
+        },
+        environment: process.env.NODE_ENV === 'production' ? Environment.Production : Environment.Sandbox
+    });
+    ordersController = new OrdersController(client);
+    console.log(`[PayPal] Initialized via @paypal/paypal-server-sdk in ${process.env.NODE_ENV === 'production' ? 'LIVE' : 'SANDBOX'} mode.`);
 } else {
     console.warn("[PayPal] Keys not found. PayPal payments will use mock simulation.");
 }
@@ -33,13 +37,85 @@ const getAI = (req) => {
         throw new Error('NO_API_KEY');
     }
     
-    // Log success (masked)
-    // console.log(`[AI Init] Using key from: ${clientKey ? 'Client Header' : 'Server Env'}`);
-    
     return new GoogleGenAI({ apiKey: apiKey.trim() });
 };
 
 // --- API ENDPOINTS ---
+
+// MARKET DATA PROXY (Bubbles)
+router.get('/market/bubbles', async (req, res) => {
+    try {
+        // Use Binance API for accurate, real-time crypto data
+        // This endpoint doesn't require an API key and matches TradingView data sources
+        const response = await fetch('https://api.binance.com/api/v3/ticker/24hr');
+        
+        if (!response.ok) throw new Error(`Binance API returned ${response.status}`);
+        
+        const allTickers = await response.json();
+        
+        // Filter: Only USDT pairs, exclude UP/DOWN leverage tokens, bear/bull tokens, and stablecoins
+        const usdtPairs = allTickers.filter(t => 
+            t.symbol.endsWith('USDT') && 
+            !t.symbol.includes('UP') && 
+            !t.symbol.includes('DOWN') && 
+            !t.symbol.includes('BEAR') && 
+            !t.symbol.includes('BULL') &&
+            !t.symbol.startsWith('USDC') && 
+            !t.symbol.startsWith('FDUSD') &&
+            !t.symbol.startsWith('TUSD') &&
+            !t.symbol.startsWith('DAI') &&
+            !t.symbol.startsWith('USDP')
+        );
+
+        // Sort by Volume (quoteVolume is in USDT) to get the most relevant "Bubbles"
+        const topPairs = usdtPairs
+            .sort((a, b) => parseFloat(b.quoteVolume) - parseFloat(a.quoteVolume))
+            .slice(0, 60);
+
+        // Map to frontend schema
+        const mappedData = {
+            data: topPairs.map((t, index) => ({
+                id: t.symbol,
+                symbol: t.symbol.replace('USDT', '/USDT'), // Format for UI
+                name: t.symbol.replace('USDT', ''), // Simple name
+                priceUsd: t.lastPrice,
+                changePercent24Hr: t.priceChangePercent,
+                marketCapUsd: t.quoteVolume, // Use Volume as proxy for Size in Bubble Map
+                rank: index + 1
+            }))
+        };
+        
+        return res.json(mappedData);
+
+    } catch (error) {
+        console.error("[Market Proxy] Binance API failed:", error.message);
+        // If Binance fails, try CoinGecko as backup
+        try {
+             console.log("[Market Proxy] Attempting backup (CoinGecko)...");
+             const cgResponse = await fetch('https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=60&page=1&sparkline=false');
+             
+             if (!cgResponse.ok) throw new Error(`CoinGecko API returned ${cgResponse.status}`);
+             
+             const cgData = await cgResponse.json();
+             
+             const mappedData = {
+                 data: cgData.map(coin => ({
+                     id: coin.id,
+                     symbol: coin.symbol.toUpperCase() + '/USDT',
+                     name: coin.name,
+                     priceUsd: String(coin.current_price),
+                     changePercent24Hr: String(coin.price_change_percentage_24h),
+                     marketCapUsd: String(coin.market_cap),
+                     rank: String(coin.market_cap_rank)
+                 }))
+             };
+             return res.json(mappedData);
+        } catch (backupError) {
+             console.error("[Market Proxy] Backup API failed:", backupError.message);
+             res.status(500).json({ error: "Market data unavailable." });
+        }
+    }
+});
 
 // AUTH
 router.post('/auth/login', (req, res) => {
@@ -85,59 +161,62 @@ router.post('/payment/process', async (req, res) => {
   console.log(`[Server] Processing ${method} charge for $${amount}`);
 
   // --- Real PayPal Integration ---
-  if (method === 'PAYPAL' && ppClient) {
+  if (method === 'PAYPAL' && ordersController) {
     try {
         // SCENARIO 1: Capture Order
         if (details && details.orderID) {
             console.log(`[PayPal] Capturing order: ${details.orderID}`);
-            const request = new paypal.orders.OrdersCaptureRequest(details.orderID);
-            request.requestBody({});
             
-            const capture = await ppClient.execute(request);
+            const { result } = await ordersController.ordersCapture({
+                id: details.orderID,
+                prefer: 'return=representation'
+            });
             
-            if (capture.result.status === 'COMPLETED') {
+            if (result.status === 'COMPLETED') {
                 return res.json({ 
                     success: true, 
-                    transactionId: capture.result.id,
+                    transactionId: result.id,
                     status: 'COMPLETED'
                 });
             } else {
-                return res.status(400).json({ success: false, error: `Status: ${capture.result.status}` });
+                return res.status(400).json({ success: false, error: `Status: ${result.status}` });
             }
         } 
         
         // SCENARIO 2: Create Order
         else {
             console.log(`[PayPal] Creating new order for $${amount}`);
-            const request = new paypal.orders.OrdersCreateRequest();
-            request.prefer("return=representation");
-            request.requestBody({
-                intent: 'CAPTURE',
-                purchase_units: [{
-                    amount: {
-                        currency_code: 'USD',
-                        value: String(amount)
+            
+            const { result } = await ordersController.ordersCreate({
+                body: {
+                    intent: 'CAPTURE',
+                    purchaseUnits: [{
+                        amount: {
+                            currencyCode: 'USD',
+                            value: String(amount)
+                        }
+                    }],
+                    applicationContext: {
+                        returnUrl: `https://${req.get('host')}/payment/success`,
+                        cancelUrl: `https://${req.get('host')}/payment/cancel`,
+                        userAction: "PAY_NOW"
                     }
-                }],
-                application_context: {
-                    return_url: `https://${req.get('host')}/payment/success`,
-                    cancel_url: `https://${req.get('host')}/payment/cancel`,
-                    user_action: "PAY_NOW"
                 }
             });
 
-            const order = await ppClient.execute(request);
-            const approvalLink = order.result.links.find(link => link.rel === 'approve')?.href;
+            const approvalLink = result.links.find(link => link.rel === 'approve')?.href;
 
             return res.json({ 
                 success: true, 
-                orderID: order.result.id,
+                orderID: result.id,
                 approvalLink: approvalLink,
                 action: 'REDIRECT_REQUIRED' 
             });
         }
     } catch (err) {
-        console.error("[PayPal Error]", err.message);
+        console.error("[PayPal Error]", err);
+        // Fallthrough to mock if error for demo purposes, or return error
+        // return res.status(500).json({ success: false, error: "PayPal Error" });
     }
   }
 
