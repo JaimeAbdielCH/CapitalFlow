@@ -31,6 +31,7 @@ const App: React.FC = () => {
   
   // Onboarding State
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const [startBuilderTour, setStartBuilderTour] = useState(false);
   
   // Mobile State
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -62,6 +63,14 @@ const App: React.FC = () => {
   const closeOnboarding = () => {
       setShowOnboarding(false);
       markAsVisited();
+      // Trigger the Builder Tour after the main welcome tour
+      setStartBuilderTour(true);
+  };
+
+  const handleRestartTour = () => {
+      setStartBuilderTour(false); // Reset builder tour state so it can re-trigger
+      setShowOnboarding(true); // Start main tour
+      if (isSidebarOpen) setIsSidebarOpen(false); // Close mobile sidebar if open
   };
 
   const handleLogin = (userProfile: UserProfile) => {
@@ -134,6 +143,7 @@ const App: React.FC = () => {
             setBlocks={setBlocks} 
             onGenerateCode={handleCodeGenerated}
             setLoading={setLoading}
+            triggerWalkthrough={startBuilderTour}
           />
         );
       case 'MARKET_STREAM':
@@ -241,6 +251,7 @@ const App: React.FC = () => {
             setView={handleViewChange} 
             isPro={isPro} 
             onClose={() => setIsSidebarOpen(false)}
+            onRestartTour={handleRestartTour}
          />
       </div>
       

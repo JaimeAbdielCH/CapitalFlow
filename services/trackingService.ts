@@ -3,6 +3,7 @@
 const STORAGE_KEY_VISIT = 'capital_flow_visited';
 const STORAGE_KEY_ANON_ID = 'capital_flow_anon_id';
 const STORAGE_KEY_CACHED_IP = 'capital_flow_cached_ip';
+const STORAGE_KEY_BUILDER_TOUR = 'capital_flow_builder_tour_seen';
 
 export interface AnonymousSession {
     isFirstVisit: boolean;
@@ -26,6 +27,14 @@ export const checkFirstVisit = (): boolean => {
 
 export const markAsVisited = (): void => {
     localStorage.setItem(STORAGE_KEY_VISIT, 'true');
+};
+
+export const checkBuilderTourSeen = (): boolean => {
+    return !!localStorage.getItem(STORAGE_KEY_BUILDER_TOUR);
+};
+
+export const markBuilderTourSeen = (): void => {
+    localStorage.setItem(STORAGE_KEY_BUILDER_TOUR, 'true');
 };
 
 export const captureAnonymousSession = async (): Promise<AnonymousSession> => {

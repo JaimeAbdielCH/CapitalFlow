@@ -1,5 +1,5 @@
 import React from 'react';
-import { Layers, BarChart2, Settings, Code, Database, Terminal, BrainCircuit, Lock, X, CircleDashed, Activity } from 'lucide-react';
+import { Layers, BarChart2, Settings, Code, Database, Terminal, BrainCircuit, Lock, X, CircleDashed, Activity, HelpCircle } from 'lucide-react';
 import { ViewMode } from '../types';
 
 interface SidebarProps {
@@ -7,9 +7,10 @@ interface SidebarProps {
   setView: (view: ViewMode) => void;
   isPro: boolean;
   onClose?: () => void;
+  onRestartTour?: () => void;
 }
 
-const Sidebar: React.FC<SidebarProps> = ({ currentView, setView, isPro, onClose }) => {
+const Sidebar: React.FC<SidebarProps> = ({ currentView, setView, isPro, onClose, onRestartTour }) => {
   const navItems = [
     { id: 'BUILDER', label: 'Strategy Builder', icon: <Layers size={20} />, locked: false },
     { id: 'MARKET_STREAM', label: 'Market Stream', icon: <Activity size={20} />, locked: false },
@@ -32,7 +33,18 @@ const Sidebar: React.FC<SidebarProps> = ({ currentView, setView, isPro, onClose 
             C
             </div>
             <div>
-            <h1 className="font-bold text-white tracking-tight">Capital Flow</h1>
+            <div className="flex items-center gap-2">
+                <h1 className="font-bold text-white tracking-tight">Capital Flow</h1>
+                {onRestartTour && (
+                    <button 
+                        onClick={onRestartTour}
+                        className="text-slate-600 hover:text-blue-400 transition-colors"
+                        title="Restart Onboarding Tour"
+                    >
+                        <HelpCircle size={14} />
+                    </button>
+                )}
+            </div>
             <p className="text-xs text-slate-500 flex items-center gap-1">
                 v2.1.0 
                 {isPro && <span className="bg-yellow-500 text-slate-900 px-1 rounded text-[9px] font-bold">PRO</span>}

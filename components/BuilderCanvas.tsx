@@ -2,12 +2,15 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { StrategyBlock, BlockType } from '../types';
 import { Plus, Trash2, ArrowRight, Settings, PlayCircle, Zap, Code, Layers, LayoutTemplate, X, CheckCircle, Search, Filter, Edit, Save, ChevronDown, ChevronUp, Diamond, Brain, Clock } from 'lucide-react';
 import { generateFreqtradeCode } from '../services/geminiService';
+import BuilderOnboarding from './BuilderOnboarding';
+import { checkBuilderTourSeen } from '../services/trackingService';
 
 interface BuilderCanvasProps {
   blocks: StrategyBlock[];
   setBlocks: React.Dispatch<React.SetStateAction<StrategyBlock[]>>;
   onGenerateCode: (code: string, explanation: string) => void;
   setLoading: (loading: boolean) => void;
+  triggerWalkthrough?: boolean;
 }
 
 // Extended type for the library to include categorization
@@ -175,7 +178,7 @@ const TEMPLATES = [
   }
 ];
 
-const BuilderCanvas: React.FC<BuilderCanvasProps> = ({ blocks, setBlocks, onGenerateCode, setLoading }) => {
+const BuilderCanvas: React.FC<BuilderCanvasProps> = ({ blocks, setBlocks, onGenerateCode, setLoading, triggerWalkthrough }) => {
   const [strategyName, setStrategyName] = useState("MyAlphaStrategy_v1");
   const [showTemplateModal, setShowTemplateModal] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -186,6 +189,19 @@ const BuilderCanvas: React.FC<BuilderCanvasProps> = ({ blocks, setBlocks, onGene
   // Edit Params State
   const [editingBlock, setEditingBlock] = useState<StrategyBlock | null>(null);
   const [tempParams, setTempParams] = useState<Record<string, any>>({});
+  
+  // Walkthrough State
+  const [runWalkthrough, setRunWalkthrough] = useState(false);
+
+  useEffect(() => {
+    // Only trigger if requested by parent AND not seen before
+    if (triggerWalkthrough) {
+        const seen = checkBuilderTourSeen();
+        if (!seen) {
+            setRunWalkthrough(true);
+        }
+    }
+  }, [triggerWalkthrough]);
 
   const addBlock = (template: Omit<StrategyBlock, 'id'>) => {
     const newBlock: StrategyBlock = {
@@ -289,6 +305,8 @@ const BuilderCanvas: React.FC<BuilderCanvasProps> = ({ blocks, setBlocks, onGene
 
   return (
     <div className="flex flex-col md:flex-row flex-1 h-full overflow-hidden bg-slate-950 relative">
+      <BuilderOnboarding isActive={runWalkthrough} onComplete={() => setRunWalkthrough(false)} />
+
       {/* Params Editor Modal */}
       {editingBlock && (
         <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
@@ -422,7 +440,9 @@ const BuilderCanvas: React.FC<BuilderCanvasProps> = ({ blocks, setBlocks, onGene
       )}
 
       {/* Component Library Sidebar */}
-      <div className={`
+      <div 
+        data-tour="library-panel"
+        className={`
           border-r border-slate-800 flex flex-col bg-slate-900/50 transition-all duration-300
           md:w-72 md:h-full md:relative md:flex
           ${libraryOpen ? 'h-1/2 border-b absolute top-0 left-0 right-0 z-20 bg-slate-900 shadow-xl' : 'h-0 overflow-hidden md:h-full'}
@@ -524,6 +544,7 @@ const BuilderCanvas: React.FC<BuilderCanvasProps> = ({ blocks, setBlocks, onGene
                   />
               </div>
               <button 
+                data-tour="templates-btn"
                 onClick={() => setShowTemplateModal(true)}
                 className="text-slate-400 hover:text-white hover:bg-slate-800 px-3 py-1.5 rounded-md text-sm transition-all flex items-center gap-2 border border-slate-800 hover:border-slate-600 w-full md:w-auto justify-center md:justify-start"
               >
@@ -532,6 +553,7 @@ const BuilderCanvas: React.FC<BuilderCanvasProps> = ({ blocks, setBlocks, onGene
               </button>
            </div>
            <button 
+             data-tour="generate-btn"
              onClick={handleGenerate}
              disabled={blocks.length === 0}
              className="bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center justify-center gap-2 transition-colors shadow-lg shadow-blue-900/20 w-full md:w-auto"
@@ -541,7 +563,9 @@ const BuilderCanvas: React.FC<BuilderCanvasProps> = ({ blocks, setBlocks, onGene
            </button>
         </div>
 
-        <div className="flex-1 p-4 md:p-8 overflow-y-auto bg-[url('https://www.transparenttextures.com/patterns/dark-matter.png')]">
+        <div 
+            data-tour="canvas-area"
+            className="flex-1 p-4 md:p-8 overflow-y-auto bg-[url('https://www.transparenttextures.com/patterns/dark-matter.png')]">
           {blocks.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-slate-600 border-2 border-dashed border-slate-800 rounded-xl p-4 text-center">
               <Layers size={48} className="mb-4 opacity-50" />
