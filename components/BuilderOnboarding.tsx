@@ -14,6 +14,7 @@ interface Step {
 interface BuilderOnboardingProps {
     isActive: boolean;
     onComplete: () => void;
+    onStepChange?: (stepIndex: number, stepTarget: string) => void;
 }
 
 const TOUR_STEPS: Step[] = [
@@ -43,7 +44,7 @@ const TOUR_STEPS: Step[] = [
     }
 ];
 
-const BuilderOnboarding: React.FC<BuilderOnboardingProps> = ({ isActive, onComplete }) => {
+const BuilderOnboarding: React.FC<BuilderOnboardingProps> = ({ isActive, onComplete, onStepChange }) => {
     const [currentStep, setCurrentStep] = useState(0);
     const [rect, setRect] = useState<DOMRect | null>(null);
     const [isVisible, setIsVisible] = useState(false);
@@ -51,18 +52,22 @@ const BuilderOnboarding: React.FC<BuilderOnboardingProps> = ({ isActive, onCompl
     useEffect(() => {
         if (!isActive) return;
 
+        // Notify parent of step change (e.g., to open menus/drawers)
+        onStepChange?.(currentStep, TOUR_STEPS[currentStep].target);
+
         // Small delay to ensure DOM is ready and transitions allow spotlight to move smoothly
+        // Increased slightly to accommodate mobile drawer animations
         const timer = setTimeout(() => {
             updateRect();
             setIsVisible(true);
-        }, 500);
+        }, 550);
 
         window.addEventListener('resize', updateRect);
         return () => {
             window.removeEventListener('resize', updateRect);
             clearTimeout(timer);
         };
-    }, [isActive, currentStep]);
+    }, [isActive, currentStep, onStepChange]);
 
     const updateRect = () => {
         const step = TOUR_STEPS[currentStep];
@@ -174,7 +179,7 @@ const BuilderOnboarding: React.FC<BuilderOnboardingProps> = ({ isActive, onCompl
 
             {/* Tooltip Card */}
             <div 
-                className="absolute w-80 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl p-6 transition-all duration-500 z-[10000]"
+                className="absolute w-80 max-w-[calc(100vw-2rem)] bg-slate-900 border border-slate-700 rounded-xl shadow-2xl p-6 transition-all duration-500 z-[10000]"
                 style={tooltipStyle}
             >
                 <div className="flex items-start gap-4 mb-4">

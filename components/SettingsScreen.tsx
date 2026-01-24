@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { User, CreditCard, Cloud, Book, Check, Server, ArrowRight, Shield, LogOut, Smartphone, Globe, Lock, Loader2, Key, Eye, EyeOff, Bitcoin, Copy, CheckCircle, ExternalLink, HelpCircle, AlertCircle, Trash2 } from 'lucide-react';
+import { User, CreditCard, Cloud, Book, Check, Server, ArrowRight, Shield, LogOut, Smartphone, Globe, Lock, Loader2, Key, Eye, EyeOff, Bitcoin, Copy, CheckCircle, ExternalLink, HelpCircle, AlertCircle, Trash2, Zap, Layers, BrainCircuit, Search, Menu, ChevronRight } from 'lucide-react';
 import { UserProfile, PaymentMethod } from '../types';
 import { upgradeUserSubscription } from '../services/authService';
 import { getUserLocation, getStoredPaymentMethods, processPayment } from '../services/paymentService';
@@ -21,8 +21,150 @@ const CRYPTO_WALLETS: Record<string, string> = {
     'SOL': 'HN7cABqLq46Es1jh92dQQisAq662SmxELLLsHHe4YWrx'
 };
 
+const DOCS_SECTIONS = [
+    {
+        id: 'getting-started',
+        title: 'Getting Started',
+        icon: Zap,
+        content: (
+            <div className="space-y-6 text-slate-300 animate-in fade-in duration-300">
+                <div>
+                    <h3 className="text-2xl font-bold text-white mb-2">Getting Started</h3>
+                    <p className="text-lg leading-relaxed">Welcome to Capital Flow. Follow this quick guide to configure your environment and start building strategies.</p>
+                </div>
+                
+                <div className="space-y-4">
+                    <div className="flex flex-col sm:flex-row gap-4 p-5 bg-slate-900 border border-slate-800 rounded-xl hover:border-blue-500/50 transition-colors">
+                        <div className="w-10 h-10 rounded-full bg-blue-600 flex items-center justify-center text-white font-bold text-lg shrink-0 shadow-lg shadow-blue-900/30">1</div>
+                        <div>
+                            <h4 className="font-bold text-white text-base">Configure API Key</h4>
+                            <p className="text-sm mt-1 leading-relaxed">Navigate to the <strong>Profile</strong> tab in settings and paste your Google Gemini API key. This powers the AI Strategy Architect and Code Generation features.</p>
+                            <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-blue-400 mt-2 hover:underline">Get a Key <ExternalLink size={10}/></a>
+                        </div>
+                    </div>
+                    
+                    <div className="flex flex-col sm:flex-row gap-4 p-5 bg-slate-900 border border-slate-800 rounded-xl hover:border-blue-500/50 transition-colors">
+                        <div className="w-10 h-10 rounded-full bg-blue-600 flex items-center justify-center text-white font-bold text-lg shrink-0 shadow-lg shadow-blue-900/30">2</div>
+                        <div>
+                            <h4 className="font-bold text-white text-base">Select a Template</h4>
+                            <p className="text-sm mt-1 leading-relaxed">Go to the <strong>Builder</strong> view. Click "Templates" to load a pre-configured strategy like "SMC 2.0" or "RSI Reversal" to see how logic blocks interact.</p>
+                        </div>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row gap-4 p-5 bg-slate-900 border border-slate-800 rounded-xl hover:border-blue-500/50 transition-colors">
+                         <div className="w-10 h-10 rounded-full bg-blue-600 flex items-center justify-center text-white font-bold text-lg shrink-0 shadow-lg shadow-blue-900/30">3</div>
+                         <div>
+                             <h4 className="font-bold text-white text-base">Generate Code</h4>
+                             <p className="text-sm mt-1 leading-relaxed">Once your visual strategy is ready, click "Generate Python Code". The AI will compile your visual logic into a production-ready Freqtrade strategy file.</p>
+                         </div>
+                     </div>
+                </div>
+            </div>
+        )
+    },
+    {
+        id: 'builder',
+        title: 'Strategy Builder',
+        icon: Layers,
+        content: (
+             <div className="space-y-6 text-slate-300 animate-in fade-in duration-300">
+                 <div>
+                    <h3 className="text-2xl font-bold text-white mb-2">Visual Strategy Builder</h3>
+                    <p className="text-lg leading-relaxed">The core of Capital Flow. Construct complex algorithms using a visual drag-and-drop interface.</p>
+                 </div>
+                 
+                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                     <div className="p-4 bg-slate-900 border border-slate-800 rounded-xl">
+                        <h5 className="font-bold text-purple-400 mb-2 flex items-center gap-2"><div className="w-2 h-2 bg-purple-500 rounded-full"/> Indicators</h5>
+                        <p className="text-xs">Mathematical calculations based on price/volume (e.g., RSI, MACD, EMA). These form the basis of your analysis.</p>
+                     </div>
+                     <div className="p-4 bg-slate-900 border border-slate-800 rounded-xl">
+                        <h5 className="font-bold text-yellow-400 mb-2 flex items-center gap-2"><div className="w-2 h-2 bg-yellow-500 rounded-full"/> Conditions</h5>
+                        <p className="text-xs">Logic gates that evaluate indicators to trigger actions (e.g., Crosses Above, Is Greater Than, AND, OR).</p>
+                     </div>
+                     <div className="p-4 bg-slate-900 border border-slate-800 rounded-xl">
+                        <h5 className="font-bold text-green-400 mb-2 flex items-center gap-2"><div className="w-2 h-2 bg-green-500 rounded-full"/> Actions</h5>
+                        <p className="text-xs">Execution commands that manage your positions (e.g., Enter Long, Stop Loss, Take Profit).</p>
+                     </div>
+                 </div>
+
+                 <div className="mt-6 p-5 bg-blue-900/10 rounded-xl border border-blue-500/20">
+                     <h4 className="font-bold text-blue-200 mb-2 flex items-center gap-2"><HelpCircle size={16}/> Pro Tip: Logic Flow</h4>
+                     <p className="text-sm">
+                        Strategies are read top-to-bottom. The Builder interprets connections implicitly. An <strong>Indicator</strong> followed by a <strong>Condition</strong> and then an <strong>Action</strong> creates a trigger.
+                        <br/><br/>
+                        <em>Example:</em> RSI (Indicator) -&gt; Is Less Than 30 (Condition) -&gt; Enter Long (Action).
+                     </p>
+                 </div>
+             </div>
+        )
+    },
+    {
+        id: 'ai-architect',
+        title: 'AI Architect',
+        icon: BrainCircuit,
+        content: (
+             <div className="space-y-6 text-slate-300 animate-in fade-in duration-300">
+                 <div>
+                    <h3 className="text-2xl font-bold text-white mb-2">AI Strategy Architect</h3>
+                    <p className="text-lg leading-relaxed">Describe your strategy in plain English, and the AI will construct the visual block pipeline for you.</p>
+                 </div>
+                 
+                 <div className="bg-slate-950 p-6 rounded-xl border border-slate-800 shadow-inner">
+                    <h4 className="text-sm font-bold text-slate-500 uppercase tracking-wider mb-4">Effective Prompt Example</h4>
+                    <div className="font-mono text-sm text-green-400 bg-slate-900 p-4 rounded-lg border border-slate-800">
+                        "Create a mean reversion strategy for Bitcoin. Buy when RSI is below 30 and price hits the lower Bollinger Band. Sell when RSI is above 70."
+                    </div>
+                 </div>
+                 
+                 <div className="space-y-4">
+                     <h4 className="font-bold text-white">The Constitutional Rules</h4>
+                     <p className="text-sm">The Architect adheres to 7 constitutional rules to ensure generated strategies are mathematically sound and risk-averse:</p>
+                     <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                         {['Trend Analysis (Highest)', 'News & Sentiment', 'Candlestick Patterns', 'Fibonacci Levels', 'Volume Profile', 'Sentiment Indicators', 'Risk Management'].map((rule, i) => (
+                             <li key={i} className="flex items-center gap-2 text-sm bg-slate-900 px-3 py-2 rounded border border-slate-800">
+                                 <CheckCircle size={14} className="text-blue-500"/> {rule}
+                             </li>
+                         ))}
+                     </ul>
+                 </div>
+             </div>
+        )
+    },
+    {
+        id: 'billing',
+        title: 'Billing & Support',
+        icon: CreditCard,
+        content: (
+             <div className="space-y-6 text-slate-300 animate-in fade-in duration-300">
+                 <div>
+                    <h3 className="text-2xl font-bold text-white mb-2">Billing & Support</h3>
+                    <p className="text-lg leading-relaxed">Manage your Pro subscription and get help.</p>
+                 </div>
+                 
+                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                     <div className="p-6 bg-slate-900 border border-slate-800 rounded-xl">
+                         <h4 className="font-bold text-white mb-2">Pro Subscription</h4>
+                         <p className="text-sm mb-4">Includes AI Architect, Real-time Market Data, and Cloud Bot Deployment.</p>
+                         <button className="text-blue-400 text-sm font-bold hover:underline">Manage Subscription</button>
+                     </div>
+                     <div className="p-6 bg-slate-900 border border-slate-800 rounded-xl">
+                         <h4 className="font-bold text-white mb-2">Support Channels</h4>
+                         <ul className="space-y-2 text-sm">
+                             <li>• Email: support@capitalflow.ai</li>
+                             <li>• Discord: discord.gg/capitalflow</li>
+                             <li>• Documentation: docs.capitalflow.ai</li>
+                         </ul>
+                     </div>
+                 </div>
+             </div>
+        )
+    }
+];
+
 const SettingsScreen: React.FC<SettingsScreenProps> = ({ user, onUpgrade, onLogout }) => {
   const [activeTab, setActiveTab] = useState<SettingsTab>('PROFILE');
+  const [activeDocSection, setActiveDocSection] = useState<string>(DOCS_SECTIONS[0].id);
   const isPro = user.subscriptionTier === 'PRO';
   
   // Payment State
@@ -164,11 +306,9 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ user, onUpgrade, onLogo
   );
 
   const renderPaymentForm = () => {
-     // ... (Existing Payment Form Logic Omitted for brevity, assumed same as previous but handled by this block)
      if (selectedMethod === 'CARD') {
          return (
              <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2">
-                 {/* Card fields */}
                   <div className="space-y-3">
                       <div>
                           <label className="text-xs font-bold text-slate-500 uppercase mb-1">Card Number</label>
@@ -215,7 +355,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ user, onUpgrade, onLogo
     switch (activeTab) {
       case 'PROFILE':
         return (
-          <div className="max-w-2xl mx-auto space-y-6">
+          <div className="max-w-2xl mx-auto space-y-6 animate-in fade-in duration-300">
              <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 md:p-8">
                 <div className="flex items-center justify-between mb-6">
                     <h3 className="text-lg font-bold text-white">User Profile</h3>
@@ -245,6 +385,23 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ user, onUpgrade, onLogo
                                 <HelpCircle size={14} /> How to get API Key?
                             </button>
                         </div>
+
+                        {showApiDocs && (
+                            <div className="mb-4 bg-blue-900/10 border border-blue-500/20 rounded-lg p-4 animate-in fade-in slide-in-from-top-2">
+                                <h5 className="text-sm font-bold text-blue-200 mb-2 flex items-center gap-2">
+                                    <ExternalLink size={14} /> Quick Setup Guide
+                                </h5>
+                                <ol className="list-decimal pl-5 space-y-2 text-xs text-slate-300">
+                                    <li>
+                                        Visit <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer" className="text-blue-400 hover:underline font-bold">Google AI Studio</a> and log in with your Google account.
+                                    </li>
+                                    <li>Click the <strong>"Create API key"</strong> button (usually top-left).</li>
+                                    <li>Choose a project (or create a new one) to link the key to.</li>
+                                    <li>Copy the generated string starting with <code>AIza...</code>.</li>
+                                    <li>Paste it below and click "Save Changes". We encrypt it locally.</li>
+                                </ol>
+                            </div>
+                        )}
 
                         <div className="bg-slate-950 border border-slate-800 rounded p-4">
                             <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Gemini API Key</label>
@@ -303,36 +460,50 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ user, onUpgrade, onLogo
           </div>
         );
       
-      // ... (Rest of tabs SUBSCRIPTION, CLOUD, DOCS remain largely the same, handled by switch default or omitted for brevity)
       case 'SUBSCRIPTION':
-          // Re-implementing Subscription Render for completeness in this file update
           return (
-            <div className="max-w-3xl mx-auto">
+            <div className="max-w-3xl mx-auto animate-in fade-in duration-300">
                 <div className="text-center mb-10">
                     <h3 className="text-2xl font-bold text-white mb-2">Upgrade to Pro</h3>
                     <p className="text-slate-400">Unlock the full potential of algorithmic trading.</p>
                 </div>
                 <div className={`relative bg-gradient-to-b from-slate-900 to-slate-950 border ${isPro ? 'border-green-500/50' : 'border-blue-500/30'} rounded-2xl p-6 md:p-8 shadow-2xl overflow-hidden`}>
-                     {/* Simplified structure for brevity */}
                      <div className="flex flex-col lg:flex-row gap-8">
                         <div className="flex-1">
                             <h4 className="text-xl font-bold text-white mb-2">Pro Plan</h4>
                             <span className="text-4xl font-bold text-white">$15.00</span>
+                            <span className="text-slate-500">/month</span>
+                            
+                            <ul className="mt-6 space-y-3">
+                                {['Unlimited Strategies', 'AI Architect Access', 'Real-time Market Data', 'Cloud Deployment', 'Priority Support'].map((feature, i) => (
+                                    <li key={i} className="flex items-center gap-3 text-sm text-slate-300">
+                                        <div className="bg-green-500/20 p-1 rounded-full"><Check size={12} className="text-green-500"/></div>
+                                        {feature}
+                                    </li>
+                                ))}
+                            </ul>
                         </div>
                         <div className="w-full lg:w-80 bg-slate-950 rounded-xl p-6 border border-slate-800">
                              {!isPro ? (
                                  <>
-                                    <div className="mb-4 text-center"><h5 className="font-bold text-white">Payment</h5></div>
+                                    <div className="mb-4 text-center"><h5 className="font-bold text-white">Payment Method</h5></div>
                                     {renderPaymentMethodSelector()}
                                     {renderPaymentForm()}
                                     {selectedMethod !== 'PAYPAL' && (
                                         <button onClick={handlePayment} disabled={isProcessing} className="w-full mt-6 bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-lg flex items-center justify-center gap-2">
-                                            {isProcessing ? <Loader2 className="animate-spin" size={18}/> : "Confirm"}
+                                            {isProcessing ? <Loader2 className="animate-spin" size={18}/> : "Subscribe Now"}
                                         </button>
                                     )}
                                  </>
                              ) : (
-                                 <div className="text-center text-green-500 font-bold">Plan Active</div>
+                                 <div className="h-full flex flex-col items-center justify-center text-center py-8">
+                                     <div className="w-16 h-16 bg-green-500/20 rounded-full flex items-center justify-center mb-4">
+                                         <CheckCircle size={32} className="text-green-500" />
+                                     </div>
+                                     <h3 className="text-xl font-bold text-white mb-1">Plan Active</h3>
+                                     <p className="text-sm text-slate-400">Your next billing date is April 1, 2026</p>
+                                     <button className="mt-6 text-sm text-slate-500 hover:text-white underline">Cancel Subscription</button>
+                                 </div>
                              )}
                         </div>
                      </div>
@@ -340,9 +511,84 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ user, onUpgrade, onLogo
             </div>
           );
       case 'CLOUD':
-          return <div className="text-center p-8 text-slate-500">Cloud Management Panel</div>;
+          return (
+             <div className="max-w-4xl mx-auto animate-in fade-in duration-300">
+                <div className="flex items-center justify-between mb-8">
+                    <div>
+                        <h2 className="text-xl font-bold text-white">Cloud Instances</h2>
+                        <p className="text-sm text-slate-400">Deploy and manage your trading bots in the cloud.</p>
+                    </div>
+                    <button 
+                        onClick={handleCreateBot}
+                        disabled={!isPro || botLoading}
+                        className="bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed text-white px-4 py-2 rounded-lg font-medium flex items-center gap-2"
+                    >
+                        {botLoading ? <Loader2 className="animate-spin" size={16}/> : <Server size={16}/>}
+                        Deploy New Bot
+                    </button>
+                </div>
+                
+                {!isPro ? (
+                    <div className="text-center py-16 bg-slate-900 border border-slate-800 rounded-xl border-dashed">
+                        <Cloud size={48} className="mx-auto text-slate-600 mb-4"/>
+                        <h3 className="text-lg font-bold text-white mb-2">Cloud Features Locked</h3>
+                        <p className="text-slate-400 mb-6 max-w-md mx-auto">Upgrade to Pro to deploy 24/7 trading bots on our high-performance cloud infrastructure.</p>
+                        <button onClick={() => setActiveTab('SUBSCRIPTION')} className="text-blue-400 hover:text-blue-300 font-bold">View Plans</button>
+                    </div>
+                ) : botCreated ? (
+                    <div className="bg-slate-900 border border-slate-800 rounded-xl p-6">
+                        <div className="flex items-center gap-4">
+                            <div className="w-3 h-3 bg-green-500 rounded-full animate-pulse shadow-[0_0_10px_rgba(34,197,94,0.5)]"></div>
+                            <div>
+                                <h4 className="font-bold text-white">Alpha-Bot-v1</h4>
+                                <p className="text-xs text-slate-400 font-mono">ID: i-0x8374... • us-east-1</p>
+                            </div>
+                            <div className="ml-auto text-right">
+                                <span className="text-xs text-slate-500">Uptime</span>
+                                <p className="font-mono text-white">00:01:23</p>
+                            </div>
+                        </div>
+                    </div>
+                ) : (
+                    <div className="text-center py-12 text-slate-500">
+                        No active instances. Click "Deploy New Bot" to get started.
+                    </div>
+                )}
+             </div>
+          );
       case 'DOCS':
-          return <div className="text-center p-8 text-slate-500">Documentation</div>;
+          return (
+            <div className="flex flex-col md:flex-row h-full gap-6 animate-in fade-in duration-300">
+                {/* Docs Sidebar / Mobile Nav */}
+                <div className="w-full md:w-64 shrink-0 flex flex-col gap-2 overflow-x-auto md:overflow-visible pb-2 md:pb-0">
+                    <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 hidden md:block px-2">Documentation</h3>
+                    <div className="flex flex-row md:flex-col gap-2">
+                        {DOCS_SECTIONS.map((section) => (
+                            <button
+                                key={section.id}
+                                onClick={() => setActiveDocSection(section.id)}
+                                className={`flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-all whitespace-nowrap text-left w-full ${
+                                    activeDocSection === section.id 
+                                    ? 'bg-blue-600/10 text-blue-400 border border-blue-600/20' 
+                                    : 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800'
+                                }`}
+                                role="tab"
+                                aria-selected={activeDocSection === section.id}
+                            >
+                                <section.icon size={18} className={activeDocSection === section.id ? 'text-blue-400' : 'text-slate-500'} />
+                                {section.title}
+                                {activeDocSection === section.id && <ChevronRight size={14} className="ml-auto hidden md:block" />}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+
+                {/* Docs Content Area */}
+                <div className="flex-1 bg-slate-900/50 border border-slate-800 rounded-2xl p-6 md:p-8 overflow-y-auto" role="tabpanel">
+                    {DOCS_SECTIONS.find(s => s.id === activeDocSection)?.content}
+                </div>
+            </div>
+          );
       default:
         return null;
     }
@@ -350,13 +596,14 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ user, onUpgrade, onLogo
 
   return (
     <div className="flex-1 h-full bg-slate-950 overflow-hidden flex flex-col">
-      <div className="p-6 border-b border-slate-800 bg-slate-900">
+      <div className="p-6 border-b border-slate-800 bg-slate-900 shrink-0">
         <h1 className="text-xl font-bold text-white">Settings & Account</h1>
-        <p className="text-xs text-slate-400 mt-1">Manage your profile, subscription, and cloud resources.</p>
+        <p className="text-xs text-slate-400 mt-1">Manage your profile, subscription, cloud resources, and documentation.</p>
       </div>
       
       <div className="flex-1 overflow-hidden flex flex-col md:flex-row">
-          <div className="w-full md:w-64 bg-slate-900/50 border-b md:border-b-0 md:border-r border-slate-800 p-2 md:p-4 flex flex-row md:flex-col gap-1 overflow-x-auto shrink-0 no-scrollbar">
+          {/* Main Settings Navigation */}
+          <div className="w-full md:w-64 bg-slate-900/50 border-b md:border-b-0 md:border-r border-slate-800 p-2 md:p-4 flex flex-row md:flex-col gap-1 overflow-x-auto shrink-0 no-scrollbar" role="tablist">
               {[
                   { id: 'PROFILE', label: 'Profile', icon: User },
                   { id: 'SUBSCRIPTION', label: 'Subscription', icon: CreditCard },
@@ -366,18 +613,22 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ user, onUpgrade, onLogo
                   <button
                     key={item.id}
                     onClick={() => setActiveTab(item.id as SettingsTab)}
-                    className={`flex items-center gap-2 md:gap-3 px-3 md:px-4 py-2 md:py-3 rounded-lg text-sm font-medium transition-all whitespace-nowrap ${
+                    className={`flex items-center gap-2 md:gap-3 px-3 md:px-4 py-2 md:py-3 rounded-lg text-sm font-medium transition-all whitespace-nowrap outline-none focus:ring-2 focus:ring-blue-500/50 ${
                         activeTab === item.id 
-                        ? 'bg-blue-600 text-white' 
+                        ? 'bg-blue-600 text-white shadow-lg shadow-blue-900/20' 
                         : 'text-slate-400 hover:bg-slate-800 hover:text-white'
                     }`}
+                    role="tab"
+                    aria-selected={activeTab === item.id}
                   >
                       <item.icon size={18} />
                       <span className="hidden sm:inline">{item.label}</span>
                   </button>
               ))}
           </div>
-          <div className="flex-1 overflow-y-auto p-4 md:p-8">
+          
+          {/* Content Area */}
+          <div className="flex-1 overflow-y-auto p-4 md:p-8 bg-slate-950 relative">
               {renderContent()}
           </div>
       </div>

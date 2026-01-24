@@ -1,6 +1,7 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { StrategyBlock, BlockType } from '../types';
-import { Plus, Trash2, ArrowRight, Settings, PlayCircle, Zap, Code, Layers, LayoutTemplate, X, CheckCircle, Search, Filter, Edit, Save, ChevronDown, ChevronUp, Diamond, Brain, Clock } from 'lucide-react';
+import { Plus, Trash2, ArrowRight, Settings, PlayCircle, Zap, Code, Layers, LayoutTemplate, X, CheckCircle, Search, Filter, Edit, Save, ChevronDown, ChevronUp, Diamond, Brain, Clock, ChevronLeft, ChevronRight, Image as ImageIcon } from 'lucide-react';
 import { generateFreqtradeCode } from '../services/geminiService';
 import BuilderOnboarding from './BuilderOnboarding';
 import { checkBuilderTourSeen } from '../services/trackingService';
@@ -84,6 +85,7 @@ const TEMPLATES = [
     name: "SMC 2.0 (Smart Money)",
     description: "Focuses on Order Blocks (OB), Fair Value Gaps (FVG), and Liquidity Sweeps. Entries after a Stop Hunt and BOS.",
     difficulty: "Advanced",
+    image: "https://images.pexels.com/photos/6801874/pexels-photo-6801874.jpeg?auto=compress&cs=tinysrgb&w=800",
     blocks: [
       { type: BlockType.CONDITION, name: 'Liquidity Sweep', params: { target: 'Previous High/Low' } },
       { type: BlockType.CONDITION, name: 'Break of Structure (BOS)', params: { timeframe: '1h' } },
@@ -97,6 +99,7 @@ const TEMPLATES = [
     name: "AI-Adaptive Mean Reversion",
     description: "Dynamic volatility ranges. Fades extremes only when Regime Filter (ADX < 25) confirms ranging market.",
     difficulty: "Intermediate",
+    image: "https://images.pexels.com/photos/373543/pexels-photo-373543.jpeg?auto=compress&cs=tinysrgb&w=800",
     blocks: [
       { type: BlockType.INDICATOR, name: 'ADX', params: { period: 14 } },
       { type: BlockType.CONDITION, name: 'Is Less Than', params: { value: 25 } },
@@ -110,6 +113,7 @@ const TEMPLATES = [
     name: "CISD (Change in State)",
     description: "Fractal market structure. Identify Manipulation Leg, entry on reversal, target 4.0 StdDev extension.",
     difficulty: "Expert",
+    image: "https://images.pexels.com/photos/256381/pexels-photo-256381.jpeg?auto=compress&cs=tinysrgb&w=800",
     blocks: [
       { type: BlockType.CONDITION, name: 'Identify Manipulation Leg', params: { lookback: 20 } },
       { type: BlockType.CONDITION, name: 'Market Structure Shift', params: { confirm: 'Body Close' } },
@@ -122,6 +126,7 @@ const TEMPLATES = [
     name: "Power Hour Breakout",
     description: "Trades the high-volume breakout of the Linear Regression Channel during the last 60 mins of the session.",
     difficulty: "Intermediate",
+    image: "https://images.pexels.com/photos/315938/pexels-photo-315938.jpeg?auto=compress&cs=tinysrgb&w=800",
     blocks: [
       { type: BlockType.CONDITION, name: 'Time Window', params: { session: 'Close', duration: '60m' } },
       { type: BlockType.INDICATOR, name: 'Linear Regression Channel', params: { period: 50 } },
@@ -134,6 +139,7 @@ const TEMPLATES = [
     name: "Sentiment-Weighted Momentum",
     description: "Combines technical momentum (RSI) with AI-derived Sentiment Score from news/socials.",
     difficulty: "Advanced",
+    image: "https://images.pexels.com/photos/590022/pexels-photo-590022.jpeg?auto=compress&cs=tinysrgb&w=800",
     blocks: [
       { type: BlockType.INDICATOR, name: 'RSI', params: { period: 14 } },
       { type: BlockType.CONDITION, name: 'Is Greater Than', params: { value: 50 } },
@@ -147,6 +153,7 @@ const TEMPLATES = [
     name: "RSI Reversal Classic",
     description: "Ideal for beginners. Buys when the asset is oversold (<30) and sells when overbought (>70).",
     difficulty: "Beginner",
+    image: "https://images.pexels.com/photos/187041/pexels-photo-187041.jpeg?auto=compress&cs=tinysrgb&w=800",
     blocks: [
       { type: BlockType.INDICATOR, name: 'RSI', params: { period: 14 } },
       { type: BlockType.CONDITION, name: 'Is Less Than', params: { value: 30 } },
@@ -160,6 +167,7 @@ const TEMPLATES = [
     name: "MACD Trend Rider",
     description: "Follows market momentum. Enters when the MACD line crosses above the signal line.",
     difficulty: "Intermediate",
+    image: "https://images.pexels.com/photos/186461/pexels-photo-186461.jpeg?auto=compress&cs=tinysrgb&w=800",
     blocks: [
       { type: BlockType.INDICATOR, name: 'MACD', params: { fast: 12, slow: 26, signal: 9 } },
       { type: BlockType.CONDITION, name: 'Crosses Above', params: { value: 'Signal Line' } },
@@ -170,6 +178,7 @@ const TEMPLATES = [
     name: "Bollinger Mean Reversion",
     description: "Capitalize on volatility. Buy when price hits the lower band, anticipating a return to the mean.",
     difficulty: "Advanced",
+    image: "https://images.pexels.com/photos/590041/pexels-photo-590041.jpeg?auto=compress&cs=tinysrgb&w=800",
     blocks: [
       { type: BlockType.INDICATOR, name: 'Bollinger Bands', params: { period: 20, stdDev: 2 } },
       { type: BlockType.CONDITION, name: 'Is Less Than', params: { value: 'Lower Band' } },
@@ -192,6 +201,9 @@ const BuilderCanvas: React.FC<BuilderCanvasProps> = ({ blocks, setBlocks, onGene
   
   // Walkthrough State
   const [runWalkthrough, setRunWalkthrough] = useState(false);
+  
+  // Scroll Controller
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     // Only trigger if requested by parent AND not seen before
@@ -202,6 +214,18 @@ const BuilderCanvas: React.FC<BuilderCanvasProps> = ({ blocks, setBlocks, onGene
         }
     }
   }, [triggerWalkthrough]);
+
+  const handleTourStepChange = (index: number, target: string) => {
+    // Mobile-specific logic to handle drawer states during tour
+    if (window.innerWidth < 768) {
+        if (target === 'library-panel') {
+            setLibraryOpen(true);
+        } else {
+            // Close library when moving to other steps to reveal canvas
+            setLibraryOpen(false);
+        }
+    }
+  };
 
   const addBlock = (template: Omit<StrategyBlock, 'id'>) => {
     const newBlock: StrategyBlock = {
@@ -227,6 +251,21 @@ const BuilderCanvas: React.FC<BuilderCanvasProps> = ({ blocks, setBlocks, onGene
     setBlocks(newBlocks as StrategyBlock[]);
     setStrategyName(template.name.replace(/\s+/g, '') + "_v1");
     setShowTemplateModal(false);
+  };
+  
+  const scrollTemplates = (direction: 'left' | 'right') => {
+    if (scrollContainerRef.current) {
+        const scrollAmount = 400; // Approx card width + gap
+        const currentScroll = scrollContainerRef.current.scrollLeft;
+        const targetScroll = direction === 'left' 
+            ? currentScroll - scrollAmount 
+            : currentScroll + scrollAmount;
+            
+        scrollContainerRef.current.scrollTo({
+            left: targetScroll,
+            behavior: 'smooth'
+        });
+    }
   };
 
   const handleGenerate = async () => {
@@ -305,11 +344,15 @@ const BuilderCanvas: React.FC<BuilderCanvasProps> = ({ blocks, setBlocks, onGene
 
   return (
     <div className="flex flex-col md:flex-row flex-1 h-full overflow-hidden bg-slate-950 relative">
-      <BuilderOnboarding isActive={runWalkthrough} onComplete={() => setRunWalkthrough(false)} />
+      <BuilderOnboarding 
+        isActive={runWalkthrough} 
+        onComplete={() => setRunWalkthrough(false)} 
+        onStepChange={handleTourStepChange}
+      />
 
       {/* Params Editor Modal */}
-      {editingBlock && (
-        <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+      {editingBlock && createPortal(
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
           <div className="bg-slate-900 border border-slate-700 rounded-xl shadow-2xl max-w-md w-full animate-in fade-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between p-6 border-b border-slate-800">
               <h2 className="text-lg font-bold text-white flex items-center gap-2">
@@ -361,82 +404,161 @@ const BuilderCanvas: React.FC<BuilderCanvasProps> = ({ blocks, setBlocks, onGene
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Template Modal */}
-      {showTemplateModal && (
-        <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="bg-slate-900 border border-slate-700 rounded-xl shadow-2xl max-w-5xl w-full max-h-[85vh] flex flex-col">
-            <div className="flex items-center justify-between p-6 border-b border-slate-800">
+      {showTemplateModal && createPortal(
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <div className="bg-slate-900 border border-slate-700 rounded-xl shadow-2xl w-full max-w-[95vw] md:max-w-7xl max-h-[90vh] flex flex-col animate-in fade-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-between p-4 md:p-8 border-b border-slate-800 shrink-0 bg-slate-900/50">
               <div>
-                <h2 className="text-xl font-bold text-white flex items-center gap-2">
+                <h2 className="text-lg md:text-2xl font-bold text-white flex items-center gap-2">
                   <LayoutTemplate className="text-blue-500" /> Select a Strategy Template
                 </h2>
-                <p className="text-slate-400 text-sm mt-1">Start with a pre-configured strategy structure.</p>
+                <p className="text-slate-400 text-xs md:text-sm mt-1">Start with a pre-configured strategy structure.</p>
               </div>
-              <button 
-                onClick={() => setShowTemplateModal(false)}
-                className="text-slate-500 hover:text-white transition-colors"
-              >
-                <X size={24} />
-              </button>
+              
+              <div className="flex items-center gap-4">
+                  {/* Desktop Scroll Controls */}
+                  <div className="hidden md:flex items-center gap-2 mr-4">
+                      <button 
+                          onClick={() => scrollTemplates('left')}
+                          className="p-2 rounded-full bg-slate-800 border border-slate-700 text-slate-400 hover:text-white hover:border-blue-500 transition-all hover:scale-105 active:scale-95"
+                          title="Scroll Left"
+                      >
+                          <ChevronLeft size={20} />
+                      </button>
+                      <button 
+                          onClick={() => scrollTemplates('right')}
+                          className="p-2 rounded-full bg-slate-800 border border-slate-700 text-slate-400 hover:text-white hover:border-blue-500 transition-all hover:scale-105 active:scale-95"
+                          title="Scroll Right"
+                      >
+                          <ChevronRight size={20} />
+                      </button>
+                  </div>
+
+                  <button 
+                    onClick={() => setShowTemplateModal(false)}
+                    className="text-slate-500 hover:text-white transition-colors"
+                  >
+                    <X size={24} />
+                  </button>
+              </div>
             </div>
             
-            <div className="p-6 overflow-y-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div 
+                ref={scrollContainerRef}
+                className="
+                    p-4 md:p-8 
+                    overflow-y-auto md:overflow-y-hidden md:overflow-x-auto 
+                    grid grid-cols-1 gap-4 
+                    md:flex md:gap-8 md:items-stretch md:snap-x md:scroll-pl-8
+                    scrollbar-thin scrollbar-thumb-slate-700 scrollbar-track-slate-900
+            ">
               {TEMPLATES.map((template, idx) => (
                 <div 
                   key={idx} 
                   onClick={() => loadTemplate(template)}
-                  className="bg-slate-800 border border-slate-700 rounded-lg p-5 hover:border-blue-500 hover:shadow-lg transition-all group flex flex-col h-full relative overflow-hidden cursor-pointer"
+                  className="
+                      group relative 
+                      bg-slate-800/40 hover:bg-slate-800 
+                      border border-slate-700 hover:border-blue-500/50 
+                      rounded-xl md:rounded-2xl p-0 
+                      transition-all duration-300 
+                      cursor-pointer 
+                      overflow-hidden 
+                      hover:shadow-2xl hover:shadow-blue-500/10 
+                      w-full
+                      md:w-[380px] md:min-w-[380px] md:h-[520px] md:hover:-translate-y-2 md:snap-center
+                      flex flex-col
+                  "
                 >
-                  <div className="absolute top-0 right-0 p-2 opacity-5">
-                      {template.name.includes("SMC") ? <Diamond size={64}/> : 
-                       template.name.includes("AI") ? <Brain size={64}/> : <Layers size={64}/>}
-                  </div>
-
-                  <div className="flex items-center justify-between mb-3">
-                    <span className={`text-xs px-2 py-1 rounded font-medium ${
-                      template.difficulty === 'Beginner' ? 'bg-green-500/20 text-green-400' :
-                      template.difficulty === 'Intermediate' ? 'bg-yellow-500/20 text-yellow-400' :
-                      template.difficulty === 'Advanced' ? 'bg-orange-500/20 text-orange-400' :
-                      'bg-red-500/20 text-red-400'
-                    }`}>
-                      {template.difficulty}
-                    </span>
-                  </div>
-                  <h3 className="text-lg font-bold text-white mb-2 group-hover:text-blue-400 transition-colors relative z-10">{template.name}</h3>
-                  <p className="text-slate-400 text-sm mb-4 flex-1 relative z-10">{template.description}</p>
-                  
-                  <div className="space-y-2 mb-4 relative z-10">
-                    {template.blocks.slice(0, 3).map((b, i) => (
-                      <div key={i} className="text-xs text-slate-500 bg-slate-900/50 p-1.5 rounded border border-slate-800 flex items-center gap-2">
-                        <div className={`w-1.5 h-1.5 rounded-full ${
-                          b.type === BlockType.INDICATOR ? 'bg-purple-500' :
-                          b.type === BlockType.CONDITION ? 'bg-yellow-500' : 'bg-green-500'
-                        }`} />
-                        {b.name}
+                  {/* Hero Image Section */}
+                  <div className="h-32 md:h-48 w-full relative overflow-hidden bg-slate-900">
+                      <img 
+                        src={template.image} 
+                        alt={template.name}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover opacity-60 group-hover:opacity-80 transition-opacity duration-500 group-hover:scale-105 transform"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-slate-900 to-transparent" />
+                      
+                      {/* Floating Badge over Image */}
+                      <div className="absolute top-4 right-4 md:top-6 md:right-6">
+                          <span className={`text-[10px] md:text-xs px-2 md:px-3 py-1 rounded-full font-bold uppercase tracking-wider border backdrop-blur-md ${
+                                template.difficulty === 'Beginner' ? 'bg-green-500/20 text-green-300 border-green-500/30' :
+                                template.difficulty === 'Intermediate' ? 'bg-yellow-500/20 text-yellow-300 border-yellow-500/30' :
+                                template.difficulty === 'Advanced' ? 'bg-orange-500/20 text-orange-300 border-orange-500/30' :
+                                'bg-red-500/20 text-red-300 border-red-500/30'
+                              }`}>
+                                {template.difficulty}
+                          </span>
                       </div>
-                    ))}
-                    {template.blocks.length > 3 && (
-                      <div className="text-xs text-slate-600 pl-2">+ {template.blocks.length - 3} more blocks</div>
-                    )}
                   </div>
 
-                  <button 
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      loadTemplate(template);
-                    }}
-                    className="w-full py-2 bg-slate-700 hover:bg-blue-600 text-white rounded font-medium transition-colors flex items-center justify-center gap-2 relative z-10"
-                  >
-                    Load Strategy
-                  </button>
+                  {/* Card Header (Mobile Title) */}
+                  <div className="px-5 pt-3 md:hidden">
+                       <h3 className="text-sm font-bold text-white leading-tight line-clamp-1">
+                            {template.name}
+                        </h3>
+                  </div>
+
+                  {/* Card Content */}
+                  <div className="p-5 md:p-6 md:pt-4 flex-1 flex flex-col relative z-10">
+                      {/* Desktop Title */}
+                      <h3 className="text-xl font-bold text-white mb-2 group-hover:text-blue-400 transition-colors leading-tight hidden md:block">
+                        {template.name}
+                      </h3>
+                      
+                      {/* Description */}
+                      <p className="text-xs md:text-sm text-slate-400 leading-relaxed mb-4 line-clamp-3 md:line-clamp-5 group-hover:text-slate-300 transition-colors">
+                        {template.description}
+                      </p>
+                      
+                      {/* Block Preview (Mini Tags) */}
+                      <div className="mt-auto pt-4 border-t border-slate-700/50 flex flex-wrap gap-1.5 md:gap-2">
+                           <div className="contents md:hidden">
+                               {template.blocks.slice(0, 3).map((b, i) => (
+                                    <span key={i} className="text-[10px] text-slate-400 bg-slate-900/80 border border-slate-700 px-1.5 py-0.5 rounded flex items-center gap-1">
+                                       <div className={`w-1.5 h-1.5 rounded-full ${
+                                            b.type === BlockType.INDICATOR ? 'bg-purple-500' :
+                                            b.type === BlockType.CONDITION ? 'bg-yellow-500' : 'bg-green-500'
+                                       }`} />
+                                       {b.name}
+                                    </span>
+                               ))}
+                           </div>
+
+                           <div className="hidden md:contents">
+                               {template.blocks.slice(0, 5).map((b, i) => (
+                                    <span key={i} className="text-xs text-slate-400 bg-slate-900/80 border border-slate-700 px-2 py-1 rounded flex items-center gap-1.5 group-hover:border-slate-600 transition-colors">
+                                       <div className={`w-2 h-2 rounded-full ${
+                                            b.type === BlockType.INDICATOR ? 'bg-purple-500' :
+                                            b.type === BlockType.CONDITION ? 'bg-yellow-500' : 'bg-green-500'
+                                       }`} />
+                                       {b.name}
+                                    </span>
+                               ))}
+                               {template.blocks.length > 5 && (
+                                    <span className="text-xs text-slate-500 px-2 py-1">+ {template.blocks.length - 5} more</span>
+                               )}
+                           </div>
+                      </div>
+                  </div>
+                  
+                  {/* Hover Action Strip */}
+                  <div className="absolute bottom-0 left-0 right-0 h-1 md:h-1.5 bg-gradient-to-r from-blue-600 to-purple-600 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
                 </div>
               ))}
+              
+              {/* Spacer for carousel padding */}
+              <div className="hidden md:block w-4 shrink-0" />
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Component Library Sidebar */}
