@@ -50,7 +50,7 @@ const CryptoBubbleMap: React.FC = () => {
       const isMobile = width < 768;
 
       // Preserve existing positions if nodes exist to prevent jarring resets on refresh
-      const existingNodesMap = new Map(nodes.map(n => [n.symbol, n]));
+      const existingNodesMap = new Map<string, SimulationNode>(nodes.map(n => [n.symbol, n]));
 
       const simNodes: SimulationNode[] = data.map(d => {
           const existing = existingNodesMap.get(d.symbol);

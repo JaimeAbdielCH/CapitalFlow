@@ -246,23 +246,6 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ user, onUpgrade, onLogo
                             </button>
                         </div>
 
-                        {showApiDocs && (
-                            <div className="mb-4 bg-blue-900/10 border border-blue-500/20 rounded-lg p-4 animate-in fade-in slide-in-from-top-2">
-                                <h5 className="text-sm font-bold text-blue-200 mb-2 flex items-center gap-2">
-                                    <ExternalLink size={14} /> Quick Setup Guide
-                                </h5>
-                                <ol className="list-decimal pl-5 space-y-2 text-xs text-slate-300">
-                                    <li>
-                                        Visit <a href="#" target="_blank" rel="noreferrer" className="text-blue-400 hover:underline font-bold">Google AI Studio</a> and log in with your Google account.
-                                    </li>
-                                    <li>Click the <strong>"Create API key"</strong> button (usually top-left).</li>
-                                    <li>Choose a project (or create a new one) to link the key to.</li>
-                                    <li>Copy the generated string starting with <code>AIza...</code>.</li>
-                                    <li>Paste it below and click "Save Changes". We encrypt it locally.</li>
-                                </ol>
-                            </div>
-                        )}
-
                         <div className="bg-slate-950 border border-slate-800 rounded p-4">
                             <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Gemini API Key</label>
                             <div className="relative">

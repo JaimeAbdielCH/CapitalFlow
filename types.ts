@@ -41,7 +41,7 @@ export interface TrendingTicker {
   direction: 'UP' | 'DOWN';
 }
 
-export type ViewMode = 'BUILDER' | 'BACKTEST' | 'CODE' | 'MARKET_DATA' | 'AI_STRATEGY' | 'ANALYTICS' | 'SETTINGS' | 'CRYPTO_BUBBLE';
+export type ViewMode = 'BUILDER' | 'BACKTEST' | 'CODE' | 'MARKET_DATA' | 'AI_STRATEGY' | 'ANALYTICS' | 'SETTINGS' | 'CRYPTO_BUBBLE' | 'MARKET_STREAM';
 
 export interface UserProfile {
   id: string;

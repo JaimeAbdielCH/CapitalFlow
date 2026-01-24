@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { StrategyBlock, BlockType } from '../types';
-import { Plus, Trash2, ArrowRight, Settings, PlayCircle, Zap, Code, Layers, LayoutTemplate, X, CheckCircle, Search, Filter, Edit, Save, ChevronDown, ChevronUp } from 'lucide-react';
+import { Plus, Trash2, ArrowRight, Settings, PlayCircle, Zap, Code, Layers, LayoutTemplate, X, CheckCircle, Search, Filter, Edit, Save, ChevronDown, ChevronUp, Diamond, Brain, Clock } from 'lucide-react';
 import { generateFreqtradeCode } from '../services/geminiService';
 
 interface BuilderCanvasProps {
@@ -35,6 +35,23 @@ const availableBlocks: LibraryBlock[] = [
   { type: BlockType.INDICATOR, category: 'Volatility', name: 'ATR', params: { period: 14 }, description: 'Average True Range' },
   { type: BlockType.INDICATOR, category: 'Volatility', name: 'Keltner Channels', params: { period: 20, multiplier: 2 }, description: 'Volatility-based envelopes' },
 
+  // --- Smart Money & Advanced (SMC) ---
+  { type: BlockType.INDICATOR, category: 'Smart Money', name: 'Fair Value Gap (FVG)', params: { timeframe: '1h', mitigation: '50%' }, description: 'Identifies inefficiencies in price delivery' },
+  { type: BlockType.INDICATOR, category: 'Smart Money', name: 'Order Block (OB)', params: { timeframe: '4h', type: 'Bullish' }, description: 'Institutional entry zones' },
+  { type: BlockType.CONDITION, category: 'Smart Money', name: 'Liquidity Sweep', params: { target: 'Previous High/Low' }, description: 'Detects stop hunts' },
+  { type: BlockType.CONDITION, category: 'Smart Money', name: 'Break of Structure (BOS)', params: { type: 'Body Close' }, description: 'Trend continuation signal' },
+  { type: BlockType.CONDITION, category: 'Smart Money', name: 'Market Structure Shift', params: { lookback: 20 }, description: 'Reversal confirmation' },
+  
+  // --- AI & Sentiment ---
+  { type: BlockType.INDICATOR, category: 'AI Analysis', name: 'Global Sentiment Score', params: { source: 'News+Social', threshold: 0.5 }, description: 'NLP-derived market sentiment' },
+  { type: BlockType.INDICATOR, category: 'AI Analysis', name: 'Dynamic Volatility Bands', params: { model: 'GARCH' }, description: 'AI-adjusted volatility ranges' },
+  { type: BlockType.CONDITION, category: 'AI Analysis', name: 'Regime Filter', params: { type: 'Ranging', confidence: 0.8 }, description: 'AI Market Regime Detection' },
+
+  // --- Time & Session ---
+  { type: BlockType.CONDITION, category: 'Time/Session', name: 'Time Window', params: { session: 'New York', duration: '60m' }, description: 'Specific trading hours' },
+  { type: BlockType.INDICATOR, category: 'Time/Session', name: 'Linear Regression Channel', params: { period: 50 }, description: 'Statistical trend channel' },
+  { type: BlockType.CONDITION, category: 'Time/Session', name: 'Identify Manipulation Leg', params: { lookback: 20 }, description: 'CISD Setup Identification' },
+
   // --- Volume Indicators ---
   { type: BlockType.INDICATOR, category: 'Volume', name: 'OBV', params: {}, description: 'On-Balance Volume' },
   { type: BlockType.INDICATOR, category: 'Volume', name: 'VWAP', params: {}, description: 'Volume Weighted Average Price' },
@@ -60,6 +77,69 @@ const availableBlocks: LibraryBlock[] = [
 ];
 
 const TEMPLATES = [
+  {
+    name: "SMC 2.0 (Smart Money)",
+    description: "Focuses on Order Blocks (OB), Fair Value Gaps (FVG), and Liquidity Sweeps. Entries after a Stop Hunt and BOS.",
+    difficulty: "Advanced",
+    blocks: [
+      { type: BlockType.CONDITION, name: 'Liquidity Sweep', params: { target: 'Previous High/Low' } },
+      { type: BlockType.CONDITION, name: 'Break of Structure (BOS)', params: { timeframe: '1h' } },
+      { type: BlockType.INDICATOR, name: 'Fair Value Gap (FVG)', params: { mitigation: '50%' } },
+      { type: BlockType.ACTION, name: 'Enter Long', params: { stake: '100%', type: 'Limit Order' } },
+      { type: BlockType.ACTION, name: 'Stop Loss', params: { value: 'Below Swing Low' } },
+      { type: BlockType.ACTION, name: 'Take Profit', params: { value: 'Next Liquidity Pool (1:3 RR)' } }
+    ]
+  },
+  {
+    name: "AI-Adaptive Mean Reversion",
+    description: "Dynamic volatility ranges. Fades extremes only when Regime Filter (ADX < 25) confirms ranging market.",
+    difficulty: "Intermediate",
+    blocks: [
+      { type: BlockType.INDICATOR, name: 'ADX', params: { period: 14 } },
+      { type: BlockType.CONDITION, name: 'Is Less Than', params: { value: 25 } },
+      { type: BlockType.INDICATOR, name: 'Dynamic Volatility Bands', params: { model: 'GARCH' } },
+      { type: BlockType.CONDITION, name: 'Crosses Below', params: { value: 'Lower Band' } },
+      { type: BlockType.ACTION, name: 'Enter Long', params: { stake: '100%' } },
+      { type: BlockType.ACTION, name: 'Exit Long', params: { reason: 'Mean Reversion' } }
+    ]
+  },
+  {
+    name: "CISD (Change in State)",
+    description: "Fractal market structure. Identify Manipulation Leg, entry on reversal, target 4.0 StdDev extension.",
+    difficulty: "Expert",
+    blocks: [
+      { type: BlockType.CONDITION, name: 'Identify Manipulation Leg', params: { lookback: 20 } },
+      { type: BlockType.CONDITION, name: 'Market Structure Shift', params: { confirm: 'Body Close' } },
+      { type: BlockType.ACTION, name: 'Enter Long', params: { stake: '100%' } },
+      { type: BlockType.ACTION, name: 'Take Profit', params: { method: 'StdDev Extension', value: 4.0 } },
+      { type: BlockType.ACTION, name: 'Stop Loss', params: { value: 'Manipulation Leg Low' } }
+    ]
+  },
+  {
+    name: "Power Hour Breakout",
+    description: "Trades the high-volume breakout of the Linear Regression Channel during the last 60 mins of the session.",
+    difficulty: "Intermediate",
+    blocks: [
+      { type: BlockType.CONDITION, name: 'Time Window', params: { session: 'Close', duration: '60m' } },
+      { type: BlockType.INDICATOR, name: 'Linear Regression Channel', params: { period: 50 } },
+      { type: BlockType.CONDITION, name: 'Crosses Above', params: { value: 'Upper Channel' } },
+      { type: BlockType.CONDITION, name: 'Volume > SMA', params: { period: 20 } },
+      { type: BlockType.ACTION, name: 'Enter Long', params: { stake: '100%' } }
+    ]
+  },
+  {
+    name: "Sentiment-Weighted Momentum",
+    description: "Combines technical momentum (RSI) with AI-derived Sentiment Score from news/socials.",
+    difficulty: "Advanced",
+    blocks: [
+      { type: BlockType.INDICATOR, name: 'RSI', params: { period: 14 } },
+      { type: BlockType.CONDITION, name: 'Is Greater Than', params: { value: 50 } },
+      { type: BlockType.INDICATOR, name: 'Global Sentiment Score', params: { source: 'News+Social' } },
+      { type: BlockType.CONDITION, name: 'Is Greater Than', params: { value: 0.6 } },
+      { type: BlockType.ACTION, name: 'Enter Long', params: { stake: '100%' } },
+      { type: BlockType.ACTION, name: 'Exit Long', params: { reason: 'Sentiment Shift' } }
+    ]
+  },
   {
     name: "RSI Reversal Classic",
     description: "Ideal for beginners. Buys when the asset is oversold (<30) and sells when overbought (>70).",
@@ -194,7 +274,7 @@ const BuilderCanvas: React.FC<BuilderCanvasProps> = ({ blocks, setBlocks, onGene
 
   const groupedBlocks = useMemo(() => {
     const groups: Record<string, LibraryBlock[]> = {};
-    const categoryOrder = ['Trend', 'Momentum', 'Volatility', 'Volume', 'Logic', 'Execution'];
+    const categoryOrder = ['Trend', 'Momentum', 'Volatility', 'Smart Money', 'AI Analysis', 'Time/Session', 'Volume', 'Logic', 'Execution'];
     
     // Initialize groups in specific order
     categoryOrder.forEach(cat => groups[cat] = []);
@@ -269,7 +349,7 @@ const BuilderCanvas: React.FC<BuilderCanvasProps> = ({ blocks, setBlocks, onGene
       {/* Template Modal */}
       {showTemplateModal && (
         <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="bg-slate-900 border border-slate-700 rounded-xl shadow-2xl max-w-4xl w-full max-h-[80vh] flex flex-col">
+          <div className="bg-slate-900 border border-slate-700 rounded-xl shadow-2xl max-w-5xl w-full max-h-[85vh] flex flex-col">
             <div className="flex items-center justify-between p-6 border-b border-slate-800">
               <div>
                 <h2 className="text-xl font-bold text-white flex items-center gap-2">
@@ -287,20 +367,30 @@ const BuilderCanvas: React.FC<BuilderCanvasProps> = ({ blocks, setBlocks, onGene
             
             <div className="p-6 overflow-y-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {TEMPLATES.map((template, idx) => (
-                <div key={idx} className="bg-slate-800 border border-slate-700 rounded-lg p-5 hover:border-blue-500 hover:shadow-lg transition-all group flex flex-col h-full">
+                <div 
+                  key={idx} 
+                  onClick={() => loadTemplate(template)}
+                  className="bg-slate-800 border border-slate-700 rounded-lg p-5 hover:border-blue-500 hover:shadow-lg transition-all group flex flex-col h-full relative overflow-hidden cursor-pointer"
+                >
+                  <div className="absolute top-0 right-0 p-2 opacity-5">
+                      {template.name.includes("SMC") ? <Diamond size={64}/> : 
+                       template.name.includes("AI") ? <Brain size={64}/> : <Layers size={64}/>}
+                  </div>
+
                   <div className="flex items-center justify-between mb-3">
                     <span className={`text-xs px-2 py-1 rounded font-medium ${
                       template.difficulty === 'Beginner' ? 'bg-green-500/20 text-green-400' :
                       template.difficulty === 'Intermediate' ? 'bg-yellow-500/20 text-yellow-400' :
+                      template.difficulty === 'Advanced' ? 'bg-orange-500/20 text-orange-400' :
                       'bg-red-500/20 text-red-400'
                     }`}>
                       {template.difficulty}
                     </span>
                   </div>
-                  <h3 className="text-lg font-bold text-white mb-2 group-hover:text-blue-400 transition-colors">{template.name}</h3>
-                  <p className="text-slate-400 text-sm mb-4 flex-1">{template.description}</p>
+                  <h3 className="text-lg font-bold text-white mb-2 group-hover:text-blue-400 transition-colors relative z-10">{template.name}</h3>
+                  <p className="text-slate-400 text-sm mb-4 flex-1 relative z-10">{template.description}</p>
                   
-                  <div className="space-y-2 mb-4">
+                  <div className="space-y-2 mb-4 relative z-10">
                     {template.blocks.slice(0, 3).map((b, i) => (
                       <div key={i} className="text-xs text-slate-500 bg-slate-900/50 p-1.5 rounded border border-slate-800 flex items-center gap-2">
                         <div className={`w-1.5 h-1.5 rounded-full ${
@@ -316,8 +406,11 @@ const BuilderCanvas: React.FC<BuilderCanvasProps> = ({ blocks, setBlocks, onGene
                   </div>
 
                   <button 
-                    onClick={() => loadTemplate(template)}
-                    className="w-full py-2 bg-slate-700 hover:bg-blue-600 text-white rounded font-medium transition-colors flex items-center justify-center gap-2"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      loadTemplate(template);
+                    }}
+                    className="w-full py-2 bg-slate-700 hover:bg-blue-600 text-white rounded font-medium transition-colors flex items-center justify-center gap-2 relative z-10"
                   >
                     Load Strategy
                   </button>
@@ -328,7 +421,7 @@ const BuilderCanvas: React.FC<BuilderCanvasProps> = ({ blocks, setBlocks, onGene
         </div>
       )}
 
-      {/* Component Library Sidebar (Responsive Collapsible on Mobile) */}
+      {/* Component Library Sidebar */}
       <div className={`
           border-r border-slate-800 flex flex-col bg-slate-900/50 transition-all duration-300
           md:w-72 md:h-full md:relative md:flex
@@ -346,7 +439,7 @@ const BuilderCanvas: React.FC<BuilderCanvasProps> = ({ blocks, setBlocks, onGene
              <Search size={14} className="absolute left-3 top-2.5 text-slate-500" />
              <input 
                type="text" 
-               placeholder="Search indicators..." 
+               placeholder="Search..." 
                value={searchTerm}
                onChange={(e) => setSearchTerm(e.target.value)}
                className="w-full bg-slate-950 border border-slate-700 rounded-lg pl-9 pr-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500 transition-colors"
@@ -361,12 +454,17 @@ const BuilderCanvas: React.FC<BuilderCanvasProps> = ({ blocks, setBlocks, onGene
                 <h4 className={`text-xs font-bold uppercase tracking-wider mb-2 flex items-center gap-2 ${
                   category === 'Logic' ? 'text-yellow-500' : 
                   category === 'Execution' ? 'text-green-500' : 
+                  category === 'Smart Money' ? 'text-orange-400' :
+                  category === 'AI Analysis' ? 'text-blue-400' :
                   'text-purple-400'
                 }`}>
                   {category === 'Logic' ? <Settings size={12}/> : 
                    category === 'Execution' ? <PlayCircle size={12}/> : 
+                   category === 'Smart Money' ? <Diamond size={12}/> :
+                   category === 'AI Analysis' ? <Brain size={12}/> :
+                   category === 'Time/Session' ? <Clock size={12}/> :
                    <Zap size={12}/>}
-                  {category} {category !== 'Logic' && category !== 'Execution' ? 'Indicators' : ''}
+                  {category}
                 </h4>
                 <div className="space-y-2">
                   {items.map((block, i) => (
@@ -476,7 +574,7 @@ const BuilderCanvas: React.FC<BuilderCanvasProps> = ({ blocks, setBlocks, onGene
                         <div className="text-xs text-slate-400 mt-2 font-mono break-all">
                           {Object.keys(block.params).length > 0 ? (
                              Object.entries(block.params).map(([k, v]) => (
-                               <span key={k} className="mr-2 opacity-80 inline-block">{k}: {v}</span>
+                               <span key={k} className="mr-2 opacity-80 inline-block">{k}: {String(v)}</span>
                              ))
                           ) : (
                              <span className="opacity-50">No params</span>

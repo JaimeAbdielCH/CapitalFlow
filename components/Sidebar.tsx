@@ -1,5 +1,5 @@
 import React from 'react';
-import { Layers, BarChart2, Settings, Code, Database, Terminal, BrainCircuit, Lock, X, CircleDashed } from 'lucide-react';
+import { Layers, BarChart2, Settings, Code, Database, Terminal, BrainCircuit, Lock, X, CircleDashed, Activity } from 'lucide-react';
 import { ViewMode } from '../types';
 
 interface SidebarProps {
@@ -12,6 +12,7 @@ interface SidebarProps {
 const Sidebar: React.FC<SidebarProps> = ({ currentView, setView, isPro, onClose }) => {
   const navItems = [
     { id: 'BUILDER', label: 'Strategy Builder', icon: <Layers size={20} />, locked: false },
+    { id: 'MARKET_STREAM', label: 'Market Stream', icon: <Activity size={20} />, locked: false },
     { id: 'BACKTEST', label: 'Backtesting', icon: <Terminal size={20} />, locked: false },
     { id: 'CODE', label: 'Code View', icon: <Code size={20} />, locked: false },
   ];

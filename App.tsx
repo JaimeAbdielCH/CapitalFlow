@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import Sidebar from './components/Sidebar';
 import BuilderCanvas from './components/BuilderCanvas';
-import MarketPreview from './components/MarketPreview';
+import MarketStream from './components/MarketStream';
 import CodeViewer from './components/CodeViewer';
 import AIStrategyBuilder from './components/AIStrategyBuilder';
 import MarketDashboard from './components/MarketDashboard';
@@ -10,10 +10,12 @@ import SettingsScreen from './components/SettingsScreen';
 import LoginScreen from './components/LoginScreen';
 import PaywallModal from './components/PaywallModal';
 import CryptoBubbleMap from './components/CryptoBubbleMap';
+import OnboardingTour from './components/OnboardingTour';
 import { StrategyBlock, ViewMode, UserProfile } from './types';
 import { Loader2, Menu } from 'lucide-react';
 import { auth } from './firebaseConfig';
 import { logoutUser } from './services/authService';
+import { captureAnonymousSession, markAsVisited } from './services/trackingService';
 
 const App: React.FC = () => {
   // Authentication State
@@ -26,6 +28,9 @@ const App: React.FC = () => {
   const [generatedStrategy, setGeneratedStrategy] = useState<{code: string, explanation: string} | null>(null);
   const [loading, setLoading] = useState(false);
   const [showPaywall, setShowPaywall] = useState<string | null>(null);
+  
+  // Onboarding State
+  const [showOnboarding, setShowOnboarding] = useState(false);
   
   // Mobile State
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -41,6 +46,23 @@ const App: React.FC = () => {
     }
     setAuthInitializing(false);
   }, []);
+
+  // Check for first visit / anonymous tracking on mount
+  useEffect(() => {
+    const initTracking = async () => {
+        const session = await captureAnonymousSession();
+        if (session.isFirstVisit) {
+            setShowOnboarding(true);
+        }
+        console.log("Session Tracker:", session);
+    };
+    initTracking();
+  }, []);
+
+  const closeOnboarding = () => {
+      setShowOnboarding(false);
+      markAsVisited();
+  };
 
   const handleLogin = (userProfile: UserProfile) => {
     setUser(userProfile);
@@ -114,6 +136,10 @@ const App: React.FC = () => {
             setLoading={setLoading}
           />
         );
+      case 'MARKET_STREAM':
+        return (
+          <MarketStream />
+        );
       case 'AI_STRATEGY':
         return (
           <AIStrategyBuilder 
@@ -172,6 +198,8 @@ const App: React.FC = () => {
   return (
     <div className="flex h-screen w-screen bg-slate-950 text-slate-200 font-sans overflow-hidden relative">
       
+      {showOnboarding && <OnboardingTour onClose={closeOnboarding} />}
+
       {showPaywall && (
           <PaywallModal 
             featureName={showPaywall} 
@@ -220,13 +248,6 @@ const App: React.FC = () => {
       <main className="flex-1 flex flex-col min-w-0 pt-16 md:pt-0 relative">
         {renderContent()}
       </main>
-
-      {/* Right panel - Hide on mobile and small tablets, show only on large screens, and hide on Bubble Map */}
-      {view === 'BUILDER' && (
-         <div className="hidden xl:block h-full">
-            <MarketPreview />
-         </div>
-      )}
     </div>
   );
 };
