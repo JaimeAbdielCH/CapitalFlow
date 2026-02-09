@@ -1,6 +1,7 @@
 import React from 'react';
 import { Layers, BarChart2, Settings, Code, Database, Terminal, BrainCircuit, Lock, X, CircleDashed, Activity, HelpCircle } from 'lucide-react';
 import { ViewMode } from '../types';
+import Logo from './Logo';
 
 interface SidebarProps {
   currentView: ViewMode;
@@ -18,8 +19,9 @@ const Sidebar: React.FC<SidebarProps> = ({ currentView, setView, isPro, onClose,
     { id: 'CODE', label: 'Code View', icon: <Code size={20} />, locked: false },
   ];
 
+  // Renamed AI Strategy to AI Drafting Assistant
   const proTools = [
-    { id: 'AI_STRATEGY', label: 'AI Strategy', icon: <BrainCircuit size={20} />, locked: !isPro },
+    { id: 'AI_STRATEGY', label: 'AI Drafting Assistant', icon: <BrainCircuit size={20} />, locked: !isPro },
     { id: 'MARKET_DATA', label: 'Market Data', icon: <Database size={20} />, locked: !isPro },
     { id: 'CRYPTO_BUBBLE', label: 'Bubble Map', icon: <CircleDashed size={20} />, locked: !isPro },
     { id: 'ANALYTICS', label: 'Analytics', icon: <BarChart2 size={20} />, locked: !isPro },
@@ -29,9 +31,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentView, setView, isPro, onClose,
     <div className="w-full h-full bg-slate-900 border-r border-slate-700 flex flex-col text-slate-300 shadow-xl md:shadow-none">
       <div className="p-6 flex items-center justify-between border-b border-slate-800">
         <div className="flex items-center gap-3">
-            <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center text-white font-bold">
-            C
-            </div>
+            <Logo size="md" />
             <div>
             <div className="flex items-center gap-2">
                 <h1 className="font-bold text-white tracking-tight">Capital Flow</h1>
@@ -51,7 +51,6 @@ const Sidebar: React.FC<SidebarProps> = ({ currentView, setView, isPro, onClose,
             </p>
             </div>
         </div>
-        {/* Mobile Close Button */}
         {onClose && (
             <button onClick={onClose} className="md:hidden text-slate-400 hover:text-white">
                 <X size={20} />

@@ -1,6 +1,6 @@
-
 import React, { useState } from 'react';
 import { X, ArrowRight, ArrowLeft, BrainCircuit, Activity, Layers, CheckCircle } from 'lucide-react';
+import Logo from './Logo';
 
 interface OnboardingTourProps {
     onClose: () => void;
@@ -10,7 +10,7 @@ const STEPS = [
     {
         title: "Welcome to Capital Flow",
         description: "Your professional-grade algorithmic trading strategy builder. Let's get you set up with the 2026 Meta strategies.",
-        icon: <div className="w-16 h-16 bg-blue-600 rounded-2xl flex items-center justify-center text-3xl font-bold text-white mb-4 shadow-lg shadow-blue-900/50">C</div>
+        icon: <Logo size="xl" className="mb-4" />
     },
     {
         title: "Strategy Builder",

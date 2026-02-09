@@ -14,8 +14,9 @@ import OnboardingTour from './components/OnboardingTour';
 import { StrategyBlock, ViewMode, UserProfile } from './types';
 import { Loader2, Menu } from 'lucide-react';
 import { auth } from './firebaseConfig';
-import { logoutUser } from './services/authService';
+import { logoutUser, syncUserData, STORAGE_KEY_USER } from './services/authService';
 import { captureAnonymousSession, markAsVisited } from './services/trackingService';
+import Logo from './components/Logo';
 
 const App: React.FC = () => {
   // Authentication State
@@ -32,30 +33,37 @@ const App: React.FC = () => {
   // Onboarding State
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [startBuilderTour, setStartBuilderTour] = useState(false);
-  
-  // Mobile State
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
-  const isPro = user?.subscriptionTier === 'PRO';
+  const isPro = user?.subscriptionTier === 'TRADER' || user?.subscriptionTier === 'QUANT';
 
-  // Listen for Firebase Auth changes
   useEffect(() => {
-    // If auth is not initialized (Demo Mode), skip listener
+    // Auth State Observer
     if (!auth) {
+        // Mock Mode: Check Local Storage for persisted session
+        const storedUser = localStorage.getItem(STORAGE_KEY_USER);
+        if (storedUser) {
+            try {
+                setUser(JSON.parse(storedUser));
+            } catch (e) {
+                console.error("Failed to restore mock session", e);
+                localStorage.removeItem(STORAGE_KEY_USER);
+            }
+        }
         setAuthInitializing(false);
         return;
     }
+    
+    // If we had real Firebase Auth, onAuthStateChanged would go here
     setAuthInitializing(false);
   }, []);
 
-  // Check for first visit / anonymous tracking on mount
   useEffect(() => {
     const initTracking = async () => {
         const session = await captureAnonymousSession();
         if (session.isFirstVisit) {
             setShowOnboarding(true);
         }
-        console.log("Session Tracker:", session);
     };
     initTracking();
   }, []);
@@ -63,14 +71,13 @@ const App: React.FC = () => {
   const closeOnboarding = () => {
       setShowOnboarding(false);
       markAsVisited();
-      // Trigger the Builder Tour after the main welcome tour
       setStartBuilderTour(true);
   };
 
   const handleRestartTour = () => {
-      setStartBuilderTour(false); // Reset builder tour state so it can re-trigger
-      setShowOnboarding(true); // Start main tour
-      if (isSidebarOpen) setIsSidebarOpen(false); // Close mobile sidebar if open
+      setStartBuilderTour(false);
+      setShowOnboarding(true);
+      if (isSidebarOpen) setIsSidebarOpen(false);
   };
 
   const handleLogin = (userProfile: UserProfile) => {
@@ -83,33 +90,32 @@ const App: React.FC = () => {
     setView('BUILDER');
   };
 
+  const refreshUser = async () => {
+      const updated = await syncUserData();
+      if (updated) setUser(updated);
+  };
+
   const handleCodeGenerated = (code: string, explanation: string) => {
     setGeneratedStrategy({ code, explanation });
     setView('CODE');
   };
 
   const handleViewChange = (newView: ViewMode) => {
-    const proViews = ['AI_STRATEGY', 'MARKET_DATA', 'ANALYTICS', 'CRYPTO_BUBBLE'];
+    // Quant/Trader Tiers unlock everything. Hobbyist locks Analytics/Bubble/AI(Unlimited)
+    // Here we allow viewing AI_Strategy but usage is gated by credits inside the component
+    const gatedViews = ['ANALYTICS', 'CRYPTO_BUBBLE'];
     
-    if (proViews.includes(newView) && !isPro) {
+    if (gatedViews.includes(newView) && !isPro) {
        setShowPaywall(newView.replace('_', ' '));
     } else {
        setView(newView);
-       setIsSidebarOpen(false); // Close sidebar on mobile navigation
+       setIsSidebarOpen(false);
     }
   };
 
-  const handleUpgrade = () => {
-    if (user) {
-        setUser({ ...user, subscriptionTier: 'PRO' });
-        setShowPaywall(null);
-        if (showPaywall) {
-             if (showPaywall === 'AI STRATEGY') setView('AI_STRATEGY');
-             if (showPaywall === 'MARKET DATA') setView('MARKET_DATA');
-             if (showPaywall === 'ANALYTICS') setView('ANALYTICS');
-             if (showPaywall === 'CRYPTO BUBBLE') setView('CRYPTO_BUBBLE');
-        }
-    }
+  const handleUpgrade = async () => {
+      await refreshUser();
+      setShowPaywall(null);
   };
 
   if (authInitializing) {
@@ -148,13 +154,15 @@ const App: React.FC = () => {
         );
       case 'MARKET_STREAM':
         return (
-          <MarketStream />
+          <MarketStream isPro={isPro} />
         );
       case 'AI_STRATEGY':
         return (
           <AIStrategyBuilder 
             setBlocks={setBlocks} 
             onNavigateToBuilder={() => setView('BUILDER')} 
+            user={user}
+            onRefreshUser={refreshUser}
           />
         );
       case 'MARKET_DATA':
@@ -221,7 +229,7 @@ const App: React.FC = () => {
       {/* Mobile Header */}
       <div className="md:hidden absolute top-0 left-0 right-0 h-16 bg-slate-900 border-b border-slate-800 flex items-center px-4 z-40 justify-between">
           <div className="flex items-center gap-2 font-bold text-white">
-            <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">C</div>
+            <Logo size="sm" />
             Capital Flow
           </div>
           <button 
@@ -232,8 +240,6 @@ const App: React.FC = () => {
           </button>
       </div>
 
-      {/* Sidebar Container: Mobile Drawer + Desktop Static */}
-      {/* Mobile Overlay */}
       {isSidebarOpen && (
         <div 
             className="fixed inset-0 bg-black/60 z-40 md:hidden backdrop-blur-sm"
@@ -241,7 +247,6 @@ const App: React.FC = () => {
         />
       )}
 
-      {/* Sidebar Content */}
       <div className={`
           fixed inset-y-0 left-0 z-50 w-64 transform transition-transform duration-300 ease-in-out md:relative md:translate-x-0
           ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'}
@@ -255,7 +260,6 @@ const App: React.FC = () => {
          />
       </div>
       
-      {/* Main Content Area */}
       <main className="flex-1 flex flex-col min-w-0 pt-16 md:pt-0 relative">
         {renderContent()}
       </main>

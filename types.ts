@@ -48,8 +48,11 @@ export interface UserProfile {
   name: string;
   email: string;
   avatar?: string;
-  subscriptionTier: 'FREE' | 'PRO';
+  subscriptionTier: 'HOBBYIST' | 'TRADER' | 'QUANT'; // Updated Tiers
   provider: 'GOOGLE' | 'FACEBOOK' | 'TWITTER';
+  credits: number; // For AI Generation
+  dailyBacktestsUsed: number;
+  maxDailyBacktests: number;
 }
 
 export interface PaymentMethod {

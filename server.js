@@ -54,11 +54,29 @@ app.use('/api/*', (req, res) => {
 
 // --- STATIC FILES SERVING ---
 const distPath = path.join(__dirname, 'dist');
+const publicPath = path.join(__dirname, 'public');
+
+// Serve static files from 'dist' (build output)
 app.use(express.static(distPath));
+
+// Also serve static files from 'public' (dev assets like logo.png)
+app.use(express.static(publicPath));
 
 // Catch-all route to serve index.html for client-side routing
 app.get('*', (req, res) => {
-  res.sendFile(path.join(distPath, 'index.html'));
+  // Try to serve index.html from dist first
+  const indexPath = path.join(distPath, 'index.html');
+  if (fs.existsSync(indexPath)) {
+    res.sendFile(indexPath);
+  } else {
+    // Fallback for dev/unbuilt environments
+    // Check if index.html exists in root (Vite dev mode structure often keeps it in root)
+    if (fs.existsSync(path.join(__dirname, 'index.html'))) {
+        res.sendFile(path.join(__dirname, 'index.html'));
+    } else {
+        res.send('Capital Flow App: Please run "npm run build" to generate the frontend.');
+    }
+  }
 });
 
 app.listen(port, () => {

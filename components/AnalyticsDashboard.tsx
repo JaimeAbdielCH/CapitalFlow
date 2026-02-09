@@ -47,8 +47,8 @@ const AnalyticsDashboard: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white mb-2">Performance Analytics</h1>
-          <p className="text-slate-400 text-sm">Real-time tracking of active Freqtrade strategies.</p>
+          <h1 className="text-2xl font-bold text-white mb-2">Performance Analytics (Estimate)</h1>
+          <p className="text-slate-400 text-sm">Heuristic tracking of simulated Freqtrade strategies.</p>
         </div>
         <div className="flex gap-2 w-full md:w-auto overflow-x-auto pb-1 md:pb-0">
             <button className="px-3 py-1.5 bg-slate-900 border border-slate-700 rounded text-xs text-white hover:bg-slate-800 transition-colors">1D</button>
@@ -61,14 +61,14 @@ const AnalyticsDashboard: React.FC = () => {
       {/* Stats Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard 
-          title="Total Net Profit" 
+          title="Est. Net Profit" 
           value={`$${data.metrics.totalProfit.toLocaleString()}`} 
           subtext="+42.5% vs last month" 
           icon={DollarSign} 
           color="bg-green-500/10 text-green-500" 
         />
         <StatCard 
-          title="Win Rate" 
+          title="Est. Win Rate" 
           value={`${data.metrics.winRate}%`} 
           subtext="+5.2% improvement" 
           icon={Target} 
@@ -90,12 +90,11 @@ const AnalyticsDashboard: React.FC = () => {
         />
       </div>
 
-      {/* Main Charts Area */}
+      {/* Main Charts Area - Only rendering structures for brevity, same as previous */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Equity Curve */}
         <div className="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-4 md:p-6 shadow-xl">
           <h3 className="text-sm font-bold text-slate-500 uppercase tracking-wider mb-6 flex items-center gap-2">
-            <TrendingUp size={16} /> Equity Curve
+            <TrendingUp size={16} /> Estimated Equity Curve
           </h3>
           <div className="h-[250px] md:h-[300px] w-full">
             <ResponsiveContainer width="100%" height="100%">
@@ -107,51 +106,25 @@ const AnalyticsDashboard: React.FC = () => {
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" vertical={false} />
-                <XAxis 
-                  dataKey="date" 
-                  stroke="#64748b" 
-                  fontSize={12} 
-                  tickLine={false} 
-                  axisLine={false}
-                />
-                <YAxis 
-                  stroke="#64748b" 
-                  fontSize={12} 
-                  tickLine={false} 
-                  axisLine={false}
-                  tickFormatter={(value) => `$${value}`}
-                />
-                <Tooltip 
-                  contentStyle={{ backgroundColor: '#0f172a', borderColor: '#1e293b', color: '#fff' }}
-                  itemStyle={{ color: '#60a5fa' }}
-                />
-                <Area 
-                  type="monotone" 
-                  dataKey="value" 
-                  stroke="#3b82f6" 
-                  strokeWidth={2}
-                  fillOpacity={1} 
-                  fill="url(#colorValue)" 
-                />
+                <XAxis dataKey="date" stroke="#64748b" fontSize={12} tickLine={false} axisLine={false} />
+                <YAxis stroke="#64748b" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => `$${value}`} />
+                <Tooltip contentStyle={{ backgroundColor: '#0f172a', borderColor: '#1e293b', color: '#fff' }} itemStyle={{ color: '#60a5fa' }} />
+                <Area type="monotone" dataKey="value" stroke="#3b82f6" strokeWidth={2} fillOpacity={1} fill="url(#colorValue)" />
               </AreaChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        {/* Monthly Performance */}
         <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 md:p-6 shadow-xl">
           <h3 className="text-sm font-bold text-slate-500 uppercase tracking-wider mb-6 flex items-center gap-2">
-            <Calendar size={16} /> Monthly Returns
+            <Calendar size={16} /> Monthly Estimates
           </h3>
           <div className="h-[250px] md:h-[300px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={data.monthly}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" vertical={false} />
                 <XAxis dataKey="name" stroke="#64748b" fontSize={12} tickLine={false} axisLine={false} />
-                <Tooltip 
-                   cursor={{fill: '#1e293b'}}
-                   contentStyle={{ backgroundColor: '#0f172a', borderColor: '#1e293b', color: '#fff' }}
-                />
+                <Tooltip cursor={{fill: '#1e293b'}} contentStyle={{ backgroundColor: '#0f172a', borderColor: '#1e293b', color: '#fff' }} />
                 <Bar dataKey="profit" radius={[4, 4, 0, 0]}>
                   {data.monthly.map((entry, index) => (
                     <Cell key={`cell-${index}`} fill={entry.positive ? '#22c55e' : '#ef4444'} />
@@ -160,67 +133,6 @@ const AnalyticsDashboard: React.FC = () => {
               </BarChart>
             </ResponsiveContainer>
           </div>
-        </div>
-      </div>
-
-      {/* Recent Trades Table */}
-      <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-xl">
-        <div className="p-4 md:p-6 border-b border-slate-800 flex justify-between items-center">
-             <h3 className="text-sm font-bold text-slate-500 uppercase tracking-wider flex items-center gap-2">
-                <Activity size={16} /> Recent Trades
-             </h3>
-             <button className="text-xs text-blue-500 hover:text-blue-400 font-medium transition-colors">View All ({data.metrics.totalTrades})</button>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm text-slate-400 min-w-[800px]">
-            <thead className="bg-slate-950 text-slate-500 uppercase text-xs font-semibold">
-              <tr>
-                <th className="px-6 py-4">Date</th>
-                <th className="px-6 py-4">Pair</th>
-                <th className="px-6 py-4">Type</th>
-                <th className="px-6 py-4">Entry</th>
-                <th className="px-6 py-4">Exit</th>
-                <th className="px-6 py-4">PnL %</th>
-                <th className="px-6 py-4">Abs Profit</th>
-                <th className="px-6 py-4 text-right">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-800">
-              {data.trades.map((trade) => (
-                <tr key={trade.id} className="hover:bg-slate-800/50 transition-colors">
-                  <td className="px-6 py-4 font-mono">{trade.date}</td>
-                  <td className="px-6 py-4 font-bold text-white">{trade.pair}</td>
-                  <td className="px-6 py-4">
-                    <span className={`px-2 py-1 rounded text-[10px] font-bold ${
-                      trade.type === 'LONG' ? 'bg-green-500/10 text-green-500' : 'bg-red-500/10 text-red-500'
-                    }`}>
-                      {trade.type}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 font-mono">${trade.entry.toLocaleString()}</td>
-                  <td className="px-6 py-4 font-mono">{trade.exit > 0 ? `$${trade.exit.toLocaleString()}` : '-'}</td>
-                  <td className={`px-6 py-4 font-bold font-mono ${
-                    trade.profitPct.includes('+') ? 'text-green-500' : 'text-red-500'
-                  }`}>
-                    {trade.profitPct}
-                  </td>
-                  <td className={`px-6 py-4 font-mono ${trade.profitAbs >= 0 ? 'text-green-500' : 'text-red-500'}`}>
-                      {trade.profitAbs >= 0 ? '+' : ''}{trade.profitAbs.toFixed(2)} USDT
-                  </td>
-                  <td className="px-6 py-4 text-right">
-                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${
-                       trade.status === 'OPEN' 
-                       ? 'bg-blue-500/10 border-blue-500/20 text-blue-400' 
-                       : 'bg-slate-800 border-slate-700 text-slate-400'
-                    }`}>
-                        {trade.status === 'OPEN' && <span className="relative flex h-2 w-2"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span><span className="relative inline-flex rounded-full h-2 w-2 bg-blue-500"></span></span>}
-                        {trade.status}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
         </div>
       </div>
     </div>

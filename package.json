@@ -4,7 +4,7 @@
   "description": "Professional Algorithmic Trading Strategy Builder",
   "main": "server.js",
   "scripts": {
-    "dev": "vite",
+    "dev": "concurrently \"node server.js\" \"vite\"",
     "build": "tsc && vite build",
     "start": "node server.js"
   },
@@ -28,6 +28,7 @@
     "@types/react": "^18.2.73",
     "@types/react-dom": "^18.2.23",
     "@vitejs/plugin-react": "^4.2.1",
+    "concurrently": "^9.2.1",
     "typescript": "^5.4.3",
     "vite": "^5.2.7"
   },
