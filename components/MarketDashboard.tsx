@@ -2,6 +2,27 @@ import React, { useEffect, useState } from 'react';
 import { Globe, TrendingUp, TrendingDown, RefreshCcw, ExternalLink, Zap, AlertTriangle, Settings2, X, Save, RotateCcw } from 'lucide-react';
 import { getMarketNews } from '../services/geminiService';
 import { NewsItem, TrendingTicker } from '../types';
+import Cookies from 'js-cookie';
+
+const encode = (str: string): string => {
+    try {
+        // This handles unicode characters correctly.
+        return btoa(unescape(encodeURIComponent(str)));
+    } catch (e) {
+        // Fallback for environments where unescape/encodeURIComponent might fail.
+        return btoa(str);
+    }
+};
+
+const decode = (str: string): string => {
+    try {
+        // This handles unicode characters correctly.
+        return decodeURIComponent(escape(atob(str)));
+    } catch (e) {
+        // Fallback for environments where unescape/encodeURIComponent might fail.
+        return atob(str);
+    }
+};
 
 const DEFAULT_PROMPT = `You are a financial news analyst.
 1. Find the top 5 most important and recent news headlines (last 24 hours) affecting the Crypto and Global Financial markets using Google Search.
@@ -22,22 +43,25 @@ const MarketDashboard: React.FC = () => {
   const [showConfig, setShowConfig] = useState(false);
   const [customPrompt, setCustomPrompt] = useState<string>('');
 
-  useEffect(() => {
-    // Load saved prompt from local storage on mount
-    const savedPrompt = localStorage.getItem('capital_flow_market_prompt');
-    if (savedPrompt) {
-        setCustomPrompt(savedPrompt);
-    } else {
-        setCustomPrompt(DEFAULT_PROMPT);
-    }
-  }, []);
-
   const fetchNews = async () => {
     setLoading(true);
     
     // Determine which prompt to use
-    const savedPrompt = localStorage.getItem('capital_flow_market_prompt');
-    const promptToUse = savedPrompt && savedPrompt !== DEFAULT_PROMPT ? savedPrompt : undefined;
+    const savedPromptCookie = Cookies.get('capital_flow_market_prompt');
+    let promptToUse: string | undefined = undefined;
+
+    if (savedPromptCookie) {
+        try {
+            const decodedPrompt = decode(savedPromptCookie);
+            if (decodedPrompt && decodedPrompt !== DEFAULT_PROMPT) {
+                promptToUse = decodedPrompt;
+            }
+        } catch (e) {
+            console.error("Failed to decode prompt from cookie for fetching news", e);
+        }
+    } else {
+        promptToUse = DEFAULT_PROMPT;
+    }
     
     const data = await getMarketNews(promptToUse);
     setNews(data.news);
@@ -49,13 +73,16 @@ const MarketDashboard: React.FC = () => {
   };
 
   const forceRefresh = () => {
-    // Only clear cache if we are using default prompt, otherwise we always fetch fresh for custom prompts
-    localStorage.removeItem('capital_flow_market_data_cache');
+    // The service `getMarketNews` might be using its own caching mechanism (e.g. localStorage).
+    // This only clears the cache key this component is aware of.
+    // To fully switch to cookies, the service would also need to be updated.
+    Cookies.remove('capital_flow_market_data_cache');
     fetchNews();
   };
 
   const savePrompt = () => {
-    localStorage.setItem('capital_flow_market_prompt', customPrompt);
+    // Set cookie with a 1-year expiry.
+    Cookies.set('capital_flow_market_prompt', encode(customPrompt), { expires: 365 });
     setShowConfig(false);
     // Force a fetch with the new prompt
     forceRefresh(); 
@@ -63,7 +90,7 @@ const MarketDashboard: React.FC = () => {
 
   const resetPrompt = () => {
     setCustomPrompt(DEFAULT_PROMPT);
-    localStorage.removeItem('capital_flow_market_prompt');
+    Cookies.remove('capital_flow_market_prompt');
   };
 
   useEffect(() => {

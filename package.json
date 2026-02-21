@@ -4,7 +4,7 @@
   "description": "Professional Algorithmic Trading Strategy Builder",
   "main": "server.js",
   "scripts": {
-    "dev": "concurrently \"node server.js\" \"vite\"",
+    "dev": "vite",
     "build": "tsc && vite build",
     "start": "node server.js"
   },
@@ -16,6 +16,7 @@
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
     "firebase": "^10.10.0",
+    "js-cookie": "^3.0.5",
     "lucide-react": "^0.363.0",
     "postcss": "^8.5.6",
     "react": "^18.2.0",
@@ -24,6 +25,7 @@
     "tailwindcss": "^4.1.18"
   },
   "devDependencies": {
+    "@types/js-cookie": "^3.0.6",
     "@types/node": "^20.12.2",
     "@types/react": "^18.2.73",
     "@types/react-dom": "^18.2.23",

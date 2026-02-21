@@ -22,11 +22,13 @@ const getAuthHeaders = () => {
 export const generateFreqtradeCode = async (blocks: StrategyBlock[], strategyName: string): Promise<{ code: string; explanation: string }> => {
   try {
     trackEvent('generate_strategy_start', { strategy_name: strategyName, block_count: blocks.length });
+    const payload = JSON.stringify({ blocks, strategyName });
+    console.log('prompt from canva strategy', payload);
     
     const response = await fetch('/api/ai/generate-strategy', {
       method: 'POST',
       headers: getAuthHeaders(),
-      body: JSON.stringify({ blocks, strategyName })
+      body: payload
     });
 
     if (!response.ok) throw new Error("Strategy generation failed");
@@ -63,17 +65,6 @@ export const generateMarketStrategy = async (userContext: string): Promise<{ blo
 
 export const getMarketNews = async (customInstruction?: string): Promise<{ news: NewsItem[], marketSummary: string, trending: TrendingTicker[], losers: TrendingTicker[], tokenUsage: number }> => {
   // 1. Check Cache (Client Side Optimization)
-  const cached = localStorage.getItem(CACHE_KEY);
-  if (cached && !customInstruction) {
-    try {
-      const parsed = JSON.parse(cached);
-      if (Date.now() - parsed.timestamp < CACHE_DURATION) {
-        return parsed.data;
-      }
-    } catch (e) {
-      localStorage.removeItem(CACHE_KEY);
-    }
-  }
 
   try {
     const response = await fetch('/api/ai/market-news', {
