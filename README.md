@@ -1,58 +1,126 @@
-# Capital Flow Strategy Builder
+# Capital Flow
 
-## Objective
-Capital Flow is a professional-grade visual strategy builder designed for algorithmic trading. It bridges the gap between visual logic design and production-ready code for the Freqtrade crypto-trading bot ecosystem. The goal is to democratize algorithmic trading by allowing users to construct, test, and deploy complex trading strategies without deep programming knowledge, while leveraging GenAI to ensure mathematical soundness.
+Capital Flow es una aplicación web para diseñar visualmente borradores de estrategias de trading y generar código Python orientado a Freqtrade. Incluye herramientas de análisis de mercado y visualización; varias partes siguen siendo prototipos y no deben considerarse un sistema de trading en producción.
 
-## Functionality
-*   **Visual Strategy Builder**: Drag-and-drop interface to compose strategies using Indicators, Conditions, and Actions. Includes logic blocks for SMC (Smart Money Concepts), ICT, and standard technical analysis.
-*   **AI Architect**: GenAI-powered module that converts natural language descriptions (e.g., "Buy when RSI < 30") into a complete visual strategy pipeline.
-*   **Code Generation**: Compiles visual strategies into syntactically correct Python code compatible with Freqtrade.
-*   **Market Intelligence**: Real-time news aggregation, sentiment analysis, and market trend dashboards powered by Google Gemini and search grounding.
-*   **Live Charts**: Integrated TradingView widgets for real-time technical analysis.
-*   **Crypto Bubble Map**: Visual representation of market volatility and asset performance using physics-based nodes.
-*   **Analytics Dashboard**: Simulation of strategy performance metrics (Win Rate, Profit Factor, Drawdown).
-*   **Pro Features**: Subscription gating, mock payment processing (PayPal, Crypto, Yappy), and cloud deployment simulation.
+> **Aviso de riesgo:** el trading de criptoactivos implica un riesgo elevado. Capital Flow no ofrece asesoría financiera. Revisa y prueba cualquier código generado en un entorno seguro antes de usarlo con fondos reales.
 
-## Module Structure
+## Capturas
 
-### Core Application
-*   **`App.tsx`**: The main application controller that handles routing (ViewModes), authentication state, and layout orchestration.
-*   **`index.tsx`**: The React application entry point.
-*   **`types.ts`**: Centralized TypeScript definitions for Strategy Blocks, User Profiles, and Market Data interfaces.
+### Constructor visual
 
-### Components
-*   **`components/BuilderCanvas.tsx`**: The core workspace. Handles the logic library, drag-and-drop mechanics, and strategy template management.
-*   **`components/AIStrategyBuilder.tsx`**: Interface for the "AI Architect" feature, allowing text-to-strategy generation via Gemini.
-*   **`components/Sidebar.tsx`**: Main navigation component adapting to Mobile and Desktop layouts.
-*   **`components/SettingsScreen.tsx`**: User account management, API Key configuration, Subscription handling, and embedded Documentation.
-*   **`components/MarketDashboard.tsx`**: Displays AI-curated news, global market sentiment, and top gainers/losers.
-*   **`components/AnalyticsDashboard.tsx`**: Visualizes backtest results and performance metrics using Recharts.
-*   **`components/CryptoBubbleMap.tsx`**: An interactive physics-based visualization of crypto market movements.
-*   **`components/MarketStream.tsx`**: A focused view for live streaming charts via TradingView.
-*   **`components/MarketPreview.tsx`**: A sidebar widget for quick chart reference.
-*   **`components/CodeViewer.tsx`**: Displays the generated Python strategy code with syntax highlighting and copy functionality.
-*   **`components/LoginScreen.tsx`**: Authentication entry point supporting mock social logins.
-*   **`components/PaywallModal.tsx`**: UI component for gating Pro features.
-*   **`components/OnboardingTour.tsx`**: Application-wide welcome tour for new users.
-*   **`components/BuilderOnboarding.tsx`**: Context-aware walkthrough specifically for the Strategy Builder interface.
-*   **`components/TradingViewWidget.tsx`**: Wrapper component for the TradingView charting library.
+Explora indicadores, condiciones y acciones para componer un borrador de estrategia.
 
-### Services (Frontend)
-*   **`services/geminiService.ts`**: Client-side service interacting with the backend AI endpoints for strategy generation and market news. Handles API key encryption.
-*   **`services/marketDataService.ts`**: Manages static and live market data for charts and the bubble map.
-*   **`services/authService.ts`**: Handles user authentication logic (Mocked for prototype).
-*   **`services/paymentService.ts`**: Manages mock payment flows (Card, PayPal, Crypto, Yappy).
-*   **`services/freqtradeService.ts`**: Fetches simulated backtesting data.
-*   **`services/trackingService.ts`**: Handles anonymous user session tracking and onboarding state.
+![Constructor visual de estrategias](./public/screenshots/builder.png)
 
-### Backend (Node/Express)
-*   **`server.js`**: The Express server entry point. Configures middleware, static file serving, and starts the listener.
-*   **`routes.js`**: Defines API endpoints. Contains the core logic for:
-    *   **AI Integration**: Calls Google Gemini API with specific prompts and schemas.
-    *   **Market Proxy**: Proxies requests to external APIs (e.g., Binance) to avoid CORS issues.
-    *   **Payments**: Simulates payment gateway interactions for various providers.
+### Asistente de redacción con IA
 
-### Configuration
-*   **`metadata.json`**: Application metadata descriptions.
-*   **`firebaseConfig.ts`**: Placeholder configuration for Firebase services.
-*   **`vite.config.ts`**: Build configuration for Vite, setting up proxies for the development server.
+Describe una tesis de mercado para solicitar un borrador de estructura de estrategia. La generación consume créditos y requiere una clave de Gemini válida en el servidor.
+
+![Asistente de redacción con IA](./public/screenshots/ai-drafting.png)
+
+### Gráficos de mercado
+
+Consulta gráficos integrados de TradingView y cambia el activo o el intervalo disponible.
+
+![Vista Market Stream con gráfico BTC/USDT](./public/screenshots/market-stream.png)
+
+### Backtesting
+
+La pantalla actual es un punto de conexión informativo; todavía no ejecuta backtests desde la interfaz.
+
+![Pantalla actual de backtesting](./public/screenshots/backtesting.png)
+
+## Funcionalidades
+
+- **Constructor visual:** biblioteca de indicadores técnicos, lógica, acciones y plantillas.
+- **Asistente de redacción con IA:** convierte una descripción en un borrador de estrategia mediante la API de Gemini.
+- **Vista de código:** muestra el código Python generado para inspección.
+- **Market Stream:** gráficos de TradingView con selección de mercado, activo e intervalo.
+- **Market Intelligence:** vista para noticias y contexto de mercado generados con Gemini.
+- **Bubble Map y Analytics:** vistas sujetas a acceso Pro; las métricas de analytics del backend son datos de demostración.
+- **Cuenta y planes:** flujo de inicio de sesión de demostración, créditos y niveles Hobbyist/Trader/Quant.
+
+## Requisitos
+
+- Node.js 18 o posterior.
+- npm.
+- Una clave válida de Gemini (`API_KEY`) para las funciones de IA del servidor.
+- Credenciales de PayPal (`PAYPAL_CLIENT_ID` y `PAYPAL_CLIENT_SECRET`) solo si se configura esa integración.
+
+## Inicio rápido
+
+Instala las dependencias desde el lockfile:
+
+```bash
+npm ci
+```
+
+Para desarrollar la interfaz, inicia el servidor Express en una terminal:
+
+```bash
+npm start
+```
+
+En otra terminal, inicia Vite:
+
+```bash
+npm run dev
+```
+
+Abre la URL que muestra Vite (normalmente `http://localhost:5173`). El proxy de desarrollo de `/api` apunta a `http://localhost:3000`.
+
+Para compilar y servir la aplicación con Express:
+
+```bash
+npm run build
+npm start
+```
+
+La aplicación compilada estará disponible en `http://localhost:3000`.
+
+## Configuración del servidor
+
+El servidor carga variables desde `.env` y, si existe, `.env.local` (este último tiene prioridad). Crea uno de esos archivos localmente; no incluyas secretos en el repositorio.
+
+```dotenv
+API_KEY=tu_clave_de_gemini
+PORT=3000
+NODE_ENV=development
+
+# Opcional: habilita la configuración de PayPal.
+PAYPAL_CLIENT_ID=tu_client_id
+PAYPAL_CLIENT_SECRET=tu_client_secret
+```
+
+Sin una clave de Gemini válida, los endpoints de IA no estarán disponibles. No configures claves privadas en el código del navegador.
+
+## Estado y limitaciones conocidas
+
+- El inicio de sesión social funciona como **demo/mock**; no es una autenticación social real. La sesión de demostración puede persistirse en `localStorage`.
+- Usuarios, suscripciones, créditos y límites del backend se guardan en memoria; no hay una base de datos de usuarios persistente.
+- Las analíticas de Freqtrade devuelven métricas de demostración. La pantalla Backtesting invita a conectar una instancia local o cargar datos, pero esa conexión aún no está implementada desde la interfaz.
+- Algunos datos de mercado usan valores simulados o de respaldo. El widget de TradingView puede mostrar datos indicativos y depende de la disponibilidad del proveedor.
+- Los pagos y la activación de planes tienen flujos de demostración; configura y valida las credenciales de PayPal antes de considerar cualquier integración real.
+- Las vistas marcadas como Pro y sus límites son parte del prototipo y no sustituyen autorización ni facturación seguras en el servidor.
+
+## Estructura principal
+
+```text
+.
+├── App.tsx                  # Estado general, navegación y composición de vistas
+├── components/              # Constructor, dashboards y pantallas de la aplicación
+├── services/                # Clientes frontend para autenticación, IA y mercado
+├── routes.js                # Endpoints Express bajo /api
+├── server.js                # Servidor Express y entrega de la aplicación compilada
+├── freqtrade/               # Estrategias, configuración y recursos de Freqtrade
+└── public/screenshots/      # Capturas incluidas en este README
+```
+
+## Scripts disponibles
+
+| Comando | Descripción |
+| --- | --- |
+| `npm run dev` | Inicia Vite para el desarrollo de frontend. |
+| `npm run build` | Ejecuta el chequeo de TypeScript y genera `dist/`. |
+| `npm start` | Inicia Express y sirve `dist/` junto a la API. |
+
