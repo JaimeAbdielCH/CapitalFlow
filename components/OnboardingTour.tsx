@@ -47,7 +47,7 @@ const OnboardingTour: React.FC<OnboardingTourProps> = ({ onClose }) => {
     };
 
     return (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in duration-300">
+        <div className="fixed inset-0 z-100 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in duration-300">
             <div className="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl max-w-md w-full relative overflow-hidden flex flex-col">
                 {/* Progress Bar */}
                 <div className="h-1 bg-slate-800 w-full">
@@ -57,7 +57,7 @@ const OnboardingTour: React.FC<OnboardingTourProps> = ({ onClose }) => {
                     />
                 </div>
 
-                <div className="p-8 text-center flex-1 flex flex-col items-center justify-center min-h-[300px]">
+                <div className="p-8 text-center flex-1 flex flex-col items-center justify-center min-h-75">
                     <div className="animate-in zoom-in-50 fade-in duration-300 key={currentStep}">
                         {STEPS[currentStep].icon}
                     </div>

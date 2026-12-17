@@ -1,0 +1,20 @@
+# orchestrator-os/ai_worker/requirements.txt
+
+# PyTorch (CPU version para contenedores ligeros)
+# Si necesitas GPU en Docker, requieres la imagen base de nvidia/cuda y configuraciones adicionales.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch
+
+# Manipulación de Datos
+pandas
+numpy
+
+# Análisis Técnico (Usar la versión precompilada es más seguro en Docker para evitar errores de compilación de C)
+TA-Lib
+
+# Vertex AI (Descomentar si utilizas el script vertex_sentiment_worker.py)
+google-cloud-aiplatform
+vertexai
+
+# Utilidades
+requests

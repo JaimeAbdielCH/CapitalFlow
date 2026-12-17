@@ -2,6 +2,7 @@ const express = require('express');
 const { GoogleGenAI, Type } = require('@google/genai');
 const { Client, Environment, OrdersController } = require('@paypal/paypal-server-sdk');
 
+const NEWS_CACHE_TTL = 24 * 60 * 60 * 1000; // 1 day
 const HarmCategory = {
     HARM_CATEGORY_HARASSMENT: 'HARM_CATEGORY_HARASSMENT',
     HARM_CATEGORY_HATE_SPEECH: 'HARM_CATEGORY_HATE_SPEECH',
@@ -21,6 +22,7 @@ const router = express.Router();
 // --- IN-MEMORY DATA STORE (MOCK DB) ---
 const cache = new Map();
 const userLedger = new Map(); // Store credits and usage
+const GEMINI_MODEL = 'gemini-2.5-flash';
 
 // Initialize Mock User Data
 userLedger.set('user_1', {
@@ -68,9 +70,6 @@ Technical Context:
 
 Strategy startup period: Some indicators have an unstable startup period in which there isn't enough candle data to calculate any values (NaN), or the calculation is incorrect. This can lead to inconsistencies, since Freqtrade does not know how long this unstable period is and uses whatever indicator values are in the dataframe. To account for this, the strategy can be assigned the {startup_candle_count} attribute. Example: this example strategy, this should be set to 400 (startup_candle_count = 400), since the minimum needed history for ema100 calculation to make sure the value is correct is 400 candles. dataframe['ema100'] = ta.EMA(dataframe, timeperiod=100).
 `;
-
-
-const CACHE_TTL = 60 * 1000;
 
 // --- SECURITY: DENY LIST ---
 const PYTHON_DENY_LIST = [
@@ -159,8 +158,9 @@ const getCache = (key) => {
     return item.value;
 };
 
-const setCache = (key, value, ttl = CACHE_TTL) => {
-    cache.set(key, { value, expiry: Date.now() + ttl });
+const setCache = (key, value, ttl = NEWS_CACHE_TTL) => {
+    const cacheValue = { value: value, expiry: Date.now() + ttl };
+    cache.set(key, cacheValue);
 };
 
 // --- AI Helper ---
@@ -339,7 +339,7 @@ router.post('/ai/generate-strategy', checkCredits, async (req, res) => {
     try {
         const ai = getAI(req);
         const response = await ai.models.generateContent({
-            model: 'gemini-2.5-pro',
+            model: GEMINI_MODEL,
             config: config,
             contents: prompt,
         });
@@ -360,25 +360,27 @@ router.post('/ai/generate-strategy', checkCredits, async (req, res) => {
 });
 
 router.post('/ai/market-news', async (req, res) => {
-    // News is free for now (Hobbyist gets cached data, Pros get live - handled in Frontend)
-    const cacheKey = `news_${req.body.customInstruction || 'default'}`;
+    
+    
+    const cacheKey = `news_default`;
     const cached = getCache(cacheKey);
-    console.log('cached news: ', cached)
-    if (cached) return res.json({ ...cached, cached: true });
-
+    console.log(cached);
+    if (cached)
+    {
+        return res.json({ ...cached, cached: true });
+    }
     const customInstruction = req.body.customInstruction;
     // ... (Existing News Logic) ...
     // Simplified for brevity, assume returns news
     const ai = getAI();
 
     const prompt = `
-            ${customInstruction}
-            
             Use Google Search to find real-time data.
             Rules:
             1. If exact price or change % is not available, DO NOT include the ticker.
             2. Never use "N/A" or "Unknown" for price or change. 
             3. Ensure values are numeric strings (e.g., "$50,000", "+5.2%").
+            4. Show information in USD, if information is in another currency, convert to USD.
 
             Based on the search results, generate a response in this strict JSON format:
             {
@@ -401,14 +403,11 @@ router.post('/ai/market-news', async (req, res) => {
             }
             Do not include any markdown formatting, just return the raw JSON string.
         `;
-
-    const response = await ai.models.generateContent({
-        model: 'gemini-2.5-pro',
-        thinkingBudget: 1000,
-        maxOutputTokens: 7000,
-        contents: prompt,
-        config: {
+    const aiConfig = {
             tools: [{ googleSearch: {} }],
+            systemInstruction: [
+                { text: customInstruction }
+            ],
             responseMimeType: 'application/json',
             responseSchema: {
                 type: Type.OBJECT,
@@ -461,7 +460,13 @@ router.post('/ai/market-news', async (req, res) => {
                 { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_NONE },
                 { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_NONE },
             ],
-        }
+        };
+    const response = await ai.models.generateContent({
+        model: GEMINI_MODEL,
+        thinkingBudget: 1000,
+        maxOutputTokens: 7000,
+        contents: prompt,
+        config: aiConfig
     });
 
     // Robust Parsing: Strip potential markdown wrapping if the model ignores MIME type
@@ -481,27 +486,23 @@ router.post('/ai/market-news', async (req, res) => {
     const cleanTrending = (data.trending || [])
         .filter(validateTickerData)
         .map(normalizeTickerData);
+    
 
     const cleanLosers = (data.losers || [])
         .filter(validateTickerData)
         .map(normalizeTickerData);
 
-
-    const saveCacheAnswer = (result) => setCache(cacheKey, result, 60 * 60 * 1000);
-    saveCacheAnswer({
-        news: data.news,
-        marketSummary: data.marketSummary,
-        trending: cleanTrending,
-        losers: cleanLosers
-    });
-
-    res.json({
+    const responsePayload = {
         news: data.news,
         marketSummary: data.marketSummary,
         trending: cleanTrending,
         losers: cleanLosers,
         tokenUsage: response.usageMetadata?.totalTokenCount
-    });
+    }
+
+    setCache(cacheKey, responsePayload);
+
+    res.json(responsePayload);
 
 });
 
@@ -564,7 +565,7 @@ router.post('/ai/market-strategy', checkCredits, async (req, res) => {
     try {
         const ai = getAI(req);
         const response = await ai.models.generateContent({
-            model: 'gemini-2.5-pro',
+            model: GEMINI_MODEL,
             contents: prompt,
             config: { responseMimeType: 'application/json' }
         });
